@@ -1,0 +1,52 @@
+# Build outputs and environments
+.pio/
+.venv/
+.venv-pio/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+*.bin
+*.elf
+*.hex
+*.map
+
+# Local configuration and secrets; sanitized examples remain trackable
+.env
+.env.*
+!.env.example
+!*.env.example
+secrets.*
+!secrets.example.*
+*.local.*
+*.pem
+*.key
+
+# IDE and machine files
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.log
+
+# Reports, reference material and captured evidence belong outside this repo
+Development_Docs/
+inital_reference/
+evidence/
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.mp4
+*.md
+!/README.md

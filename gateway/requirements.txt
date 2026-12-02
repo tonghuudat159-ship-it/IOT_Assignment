@@ -1,0 +1,2 @@
+# Phase 00 uses only the Python standard library.
+# Add reviewed, version-pinned dependencies when gateway implementation begins.
