@@ -93,6 +93,26 @@ py -3.12 -m venv gateway/.venv
 
 Không cần activate nên không phải sửa PowerShell execution policy. Manifest hiện chỉ có comments vì smoke test dùng standard library. Gateway server, phyphox/MQTT clients, RPC routing, AI và UI chưa được triển khai.
 
+## Chạy technical spike P03
+
+Các probes trong `tests/spikes/p03_coreiot/` chỉ dùng với entities có prefix `IOT261_P03_TEST_`, không phải PC Gateway production. Từ root repository:
+
+```powershell
+py -3.12 -m venv tests/spikes/p03_coreiot/.venv
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe -m pip install -r tests/spikes/p03_coreiot/requirements.txt
+Copy-Item tests/spikes/p03_coreiot/.env.example tests/spikes/p03_coreiot/.env
+```
+
+Điền endpoint đã kiểm chứng và credentials của device/Gateway test vào `.env` (đã ignore). TLS bật mặc định và kiểm tra certificate; CA trống dùng system trust. Xác minh đúng profile và entities test trước khi chạy. Chạy từng probe độc lập:
+
+```powershell
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/mqtt_device_probe.py --value 25
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/gateway_telemetry_probe.py
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/gateway_rpc_probe.py
+```
+
+Khi RPC probe báo `RPC_READY`, gửi `p03Echo` từ widget test tới `IOT261_P03_TEST_NODE_A`. Tùy chọn `--ignore-response` bỏ qua phản hồi rồi disconnect để quan sát đường timeout khi không trả lời/ngắt kết nối. Exit 0 xác nhận phần protocol của probe; luôn kiểm tra telemetry hoặc RPC result ở CoreIOT UI. `SERVER_VERIFICATION_REQUIRED` không phải kết luận server đã lưu dữ liệu. Không chạy hai Gateway probes đồng thời với cùng credentials. Ma trận khả thi và evidence nằm ngoài repository trong `../Development_Docs/01_P03_CoreIOT_Feasibility/`.
+
 ## Coding conventions bắt buộc
 
 - Readability first, giải pháp đơn giản; mỗi module một trách nhiệm. English identifiers; comments ngắn giải thích lý do. Bốn spaces, UTF-8, LF.
