@@ -74,5 +74,9 @@
     "PubSubClient 2.8 replaced by single ThingsBoard fork TBPubSubClient 2.9.3 required by SDK; never install both providers of PubSubClient.h.",
     "ThingsBoard uses unmodified upstream 0.12.2, not reference watchdog timeout narrowing uint64_t to int.",
     "ElegantOTA remains optional; AGPL notices retained. No OTA service enabled."
-  ]
+  ],
+  "packaging_changes": {
+    "ElegantOTA/library.json": "Transitive dependency list removed from vendored metadata; exact ESP32 async dependencies live in library_deps.ini and are activated only by compat_ota_async. No source code changes.",
+    "ThingsBoard/library.json": "Transitive registry list removed: all three providers are vendored once at explicit compatible versions; avoids obsolete thingsboard/pubsubclient registry coordinate and duplicate JSON/client copies. No source code changes."
+  }
 }
