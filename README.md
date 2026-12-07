@@ -162,3 +162,29 @@ Chưa cần runtime configuration nên Phase 00 không định nghĩa schema hay
 ## Phạm vi baseline
 
 Đã chuẩn bị build configuration, firmware Serial, dependency manifest Python, chỗ lưu CoreIOT artifacts và quy ước cộng tác. Chưa triển khai P01/P03/P04, nghiệp vụ firmware/Gateway/CoreIOT, FreeRTOS tasks của nhóm, OTA, TinyML, RuleChain, notification, local ThingsBoard, report hoặc video. Không suy diễn build PASS thành hardware PASS hay điểm số assignment. Các kết quả phần cứng và đăng nhập cloud phải được xác minh riêng.
+
+## C01: CoreIOT profiles and provisional device mapping
+
+C01 is **partial; peer review is pending**. On 7 December 2026, we created and reopened two profiles in the assignment CoreIOT tenant: `IoT261 Board` and `IoT261 Phone`. Their native exports are in `coreiot/device_profiles/`. Both use `DEFAULT` transport, disabled standalone provisioning, and no custom alarms, dashboard or rule chain. The tenant default and P03 profiles were preserved.
+
+`coreiot/devices/provisioning_manifest.json` records the provisional mapping from [P04 PR #54](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54), pinned to `36d4b72a85b761183efdc3c3b0a956cbcf608748`. Dat authorized using this proposal temporarily; team approval is still pending. This file is a team-maintained handoff manifest, not an importable CoreIOT export.
+
+| Component | Proposed device name | Saved profile | Registration |
+|---|---|---|---|
+| YoloUNO ESP32-S3 | `desk-board` | `IoT261 Board` | Pending Gateway registration |
+| Smartphone / phyphox | `desk-phone` | `IoT261 Phone` | Pending Gateway registration |
+| PC Gateway | Pending Viết's configuration | Pending | Not created in C01 |
+
+P04 connects downstream identities using `v1/gateway/connect`, with `device` set to the device name and `type` set to its profile name. Viết must configure the real Gateway, its access token, TLS connection and server-side registration checks in G02/G03. Avoid manually creating duplicate downstream devices. The Gateway token is the MQTT username and belongs only in ignored local configuration. Keep certificate verification enabled. These profile exports contain no credentials.
+
+The inspected Smart Home and Smart Office solution templates add unrelated devices, simulated data and control/schema assumptions that do not match P04. No solution template was installed. Template application, live authentication, telemetry, physical control and full T11 acceptance remain unverified. C02 readiness depends on resolving C01 and verifying G02/G03.
+
+Validate the checked-in artifacts offline with Python 3.10 or later:
+
+```powershell
+python tests/coreiot/validate_c01_configs.py
+```
+
+The validator checks JSON structure, mappings, profile settings, safe paths and nonempty credential fields. It does not contact CoreIOT. For a fresh tenant, inspect its existing profiles first, then use the native device-profile import action for the two profile JSON files if available; otherwise recreate the exported fields through the UI. Reopen and export each profile to confirm the result. Restore/import execution has not been tested. Never import the handoff manifest as a platform template.
+
+Before/after exports, screenshots, test records, restore instructions and the handoff are stored outside Git at `Development_Docs/03_C01_CoreIOT_Devices_Templates/` in Dat's assignment workspace. This local path is not a shared evidence link; arrange an agreed sharing location for peer review. Git merge or revert does not apply or roll back cloud changes. Only the two new profiles were created; existing devices, dashboards, assets and P03 resources were preserved. This C01 section describes the current cloud preparation; the earlier baseline section describes Phase 00.
