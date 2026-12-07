@@ -3,17 +3,67 @@ import tempfile
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
+from time import monotonic, sleep
 from types import SimpleNamespace
 
-from gateway.config import load_settings
+from gateway.config import CoreIotSettings, PhoneSettings, load_settings
+from gateway.coreiot import CoreIotBridge
 from gateway.events import EventStore
 from gateway.http_api import GatewayServer
+from gateway.motion import CALIBRATION_WINDOWS, WINDOW_SAMPLES, MotionDetector
+from gateway.phyphox import PhyphoxWorker, parse_sample
 from gateway.state import CommandError, GatewayState
 
 TOKEN = "test-only-token-with-length"
 BOARD = "desk-board"
 PHONE = "desk-phone"
+DEVICES = {BOARD: "Board test profile", PHONE: "Phone test profile"}
+
+
+class AcknowledgingMqtt:
+    """Test double for MQTT transport. Recorded publishes are synthetic."""
+
+    def __init__(self):
+        self.records = []
+        self.connected = Event()
+
+    def connect_async(self, host, port, keepalive):
+        self.connected.set()
+
+    def loop_start(self):
+        self.on_connect(self, None, None, SimpleNamespace(is_failure=False), None)
+
+    def subscribe(self, topic, qos):
+        self.on_subscribe(self, None, 1, [SimpleNamespace(is_failure=False)], None)
+        return 0, 1
+
+    def publish(self, topic, payload, qos):
+        self.records.append((topic, json.loads(payload), qos))
+        return SimpleNamespace(rc=0, wait_for_publish=lambda timeout: None,
+                               is_published=lambda: True)
+
+    def inject_rpc(self, device, rpc_id, method="setLed", params=None):
+        payload = json.dumps({"device": device, "data": {
+            "id": rpc_id, "method": method, "params": params,
+        }}).encode()
+        self.on_message(self, None, SimpleNamespace(topic="v1/gateway/rpc", payload=payload))
+
+    def disconnect(self):
+        self.on_disconnect(self, None, None, None, None)
+
+    def loop_stop(self):
+        self.connected.clear()
+
+
+def wait_for(operation, timeout=2):
+    deadline = monotonic() + timeout
+    while monotonic() < deadline:
+        result = operation()
+        if result is not None and result is not False:
+            return result
+        sleep(0.01)
+    raise AssertionError("Expected operation within test deadline")
 
 
 class GatewayTests(unittest.TestCase):
@@ -48,6 +98,15 @@ class GatewayTests(unittest.TestCase):
             return response.status, raw
         finally:
             conn.close()
+
+    def connect_bridge(self):
+        mqtt = AcknowledgingMqtt()
+        bridge = CoreIotBridge(CoreIotSettings("test.invalid", 1883, "test", False, None),
+                               DEVICES, self.state, mqtt)
+        bridge.start()
+        self.addCleanup(bridge.close)
+        wait_for(lambda: self.state.snapshot()["cloud"] == "online")
+        return mqtt
 
     def test_config_keeps_software_usable_locally_without_cloud(self):
         template = Path("gateway/config.example.toml").read_text(encoding="utf-8")
@@ -101,6 +160,67 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(state.command(command["id"])["status"], "expired")
         with self.assertRaisesRegex(CommandError, "device_timeout"):
             state.acknowledge(command["id"], {"ok": True, "led_on": True})
+
+    def test_coreiot_multi_device_telemetry_and_rpc_roundtrip(self):
+        mqtt = self.connect_bridge()
+        self.state.record(PHONE, {"acc_x": 0.3})
+        self.state.record(BOARD, {"light_raw": 500, "led_on": False})
+        batch = wait_for(lambda: next(
+            (data for topic, data, qos in mqtt.records
+             if topic == "v1/gateway/telemetry" and set(data) == set(DEVICES) and qos == 1), None))
+        self.assertEqual(batch[BOARD][0]["values"]["light_raw"], 500)
+        self.assertEqual(batch[PHONE][0]["values"]["acc_x"], 0.3)
+        announces = [data["device"] for topic, data, _ in mqtt.records if topic == "v1/gateway/connect"]
+        self.assertEqual(announces, list(DEVICES))
+
+        mqtt.inject_rpc(BOARD, 31, params=True)
+        command = wait_for(self.state.next_command)
+        self.assertFalse(any(topic == "v1/gateway/rpc" for topic, _, _ in mqtt.records))
+        ack_path = f"/api/v1/devices/{BOARD}/commands/{command['id']}/ack"
+        self.assertEqual(self.request("POST", ack_path, {"ok": True, "led_on": True}, board=True)[0], 200)
+        reply = wait_for(lambda: next(
+            (data for topic, data, _ in mqtt.records if topic == "v1/gateway/rpc" and data["id"] == 31),
+            None))
+        self.assertEqual(reply["device"], BOARD)
+        self.assertTrue(reply["data"]["success"])
+        mqtt.inject_rpc(BOARD, 31, params=True)
+        wait_for(lambda: sum(topic == "v1/gateway/rpc" and data["id"] == 31
+                             for topic, data, _ in mqtt.records) == 2)
+        self.assertIsNone(self.state.next_command())
+        mqtt.inject_rpc(BOARD, 32, params=False)
+        expired = wait_for(lambda: next(
+            (data for topic, data, _ in mqtt.records if topic == "v1/gateway/rpc" and data["id"] == 32),
+            None), timeout=3)
+        self.assertEqual(expired["data"], {"success": False, "error": "device_timeout"})
+
+    def test_detector_uploads_and_persists_motion_transitions(self):
+        mqtt = self.connect_bridge()
+        detector = MotionDetector()
+        worker = PhyphoxWorker(PhoneSettings("http://localhost", PHONE, DEVICES[PHONE], 0.2),
+                               self.state, self.events)
+        count = WINDOW_SAMPLES * (CALIBRATION_WINDOWS + 4)
+        for index in range(count):
+            window = index // WINDOW_SAMPLES
+            x = 1.5 if CALIBRATION_WINDOWS <= window < CALIBRATION_WINDOWS + 2 else 0.05
+            worker._ingest(detector, index / 5.0, x, 0.0, 0.0)
+        recent = EventStore(self.db).recent()
+        self.assertEqual([event["kind"] for event in recent], ["motion_cleared", "motion_started"])
+        self.assertGreater(recent[1]["threshold"], 0.25)
+        self.assertEqual(self.request("GET", "/api/local/events")[1]["events"], recent)
+        wait_for(lambda: any(topic == "v1/gateway/telemetry"
+                             and any(sample["values"].get("motion_event") == "motion_started"
+                                     for sample in data.get(PHONE, []))
+                             for topic, data, _ in mqtt.records))
+
+    def test_phyphox_uses_current_values_and_waits_for_full_axes(self):
+        buffers = {key: {"buffer": [0, value]}
+                   for key, value in zip(("acc_time", "accX", "accY", "accZ"), (1.2, 2, 3, 4))}
+        payload = {"status": {"measuring": True, "session": "trial1"}, "buffer": buffers}
+        self.assertEqual(parse_sample(payload), ("trial1", 1.2, 2, 3, 4))
+        buffers["accY"]["buffer"] = []
+        self.assertIsNone(parse_sample(payload))
+        payload["status"]["measuring"] = False
+        self.assertIsNone(parse_sample(payload))
 
 
 if __name__ == "__main__":
