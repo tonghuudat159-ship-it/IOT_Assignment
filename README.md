@@ -1,10 +1,10 @@
 # IoT Assignment — HK261
 
-Baseline dùng chung cho bài tập lớn Internet of Things, HCMUT. Phase 00 mới thiết lập hạ tầng phát triển và firmware Serial tối thiểu. Chưa có technology element nào được xác nhận hoạt động từ baseline này; chưa hoàn thành P05.
+Dự án IoT HK261 tại HCMUT. Firmware mặc định kiểm tra Serial trên YoloUNO. PC Gateway có đầu vào cho YoloUNO và phyphox, giao diện điều khiển tại PC, phát hiện chuyển động và kết nối CoreIOT qua MQTT Gateway API.
 
 ## Kiến trúc định hướng
 
-Một YoloUNO ESP32-S3 với cảm biến ánh sáng và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. Local ThingsBoard chỉ là bonus riêng, chưa triển khai. Không dùng ESP-NOW khi chưa có board thứ hai và quyết định của nhóm. GPIO, topics, payload, IDs, RPC và authentication contracts chờ các chủ nhiệm P01–P04 thống nhất.
+Một YoloUNO ESP32-S3 với cảm biến ánh sáng và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. Hợp đồng bên dưới là bản P04 để Khang và Đạt review trước khi tích hợp thiết bị và cloud của nhóm.
 
 ## Cấu trúc hiện có
 
@@ -13,7 +13,11 @@ firmware/yolo_uno/
   boards/yolo_uno.json   Board profile phục vụ build Serial
   src/main.cpp           setup() và loop() smoke test
   platformio.ini         Platform và USB CDC flags
-gateway/requirements.txt Dependency manifest Python, hiện không có thư viện ngoài
+gateway/
+  config.example.toml   Cấu hình mẫu
+  requirements.txt      Paho MQTT cho kết nối CoreIOT
+  ui/                   Dashboard PC và lịch sử sự kiện
+tests/test_gateway.py   Kiểm thử HTTP, RPC mô phỏng và mô hình chuyển động
 coreiot/.gitkeep          Chỗ lưu configuration exports đã loại bỏ secrets sau này
 .editorconfig            Formatting
 .gitattributes           LF trong Git
@@ -80,18 +84,58 @@ Nếu không vào bootloader: giữ BOOT, nhấn/thả RESET, thả BOOT rồi u
 
 Heartbeat dự kiến mỗi 5 giây. `setup()` chỉ đợi Serial tối đa 2 giây; monitor mở muộn có thể bỏ lỡ boot message. Không có tác động GPIO, sensor, Wi-Fi, MQTT hoặc cloud.
 
-## Python virtual environment cho Gateway
+## Chạy PC Gateway
 
 Tại root repository:
 
 ```powershell
 py -3.12 -m venv gateway/.venv
 .\gateway\.venv\Scripts\python.exe -m pip install -r gateway/requirements.txt
-.\gateway\.venv\Scripts\python.exe -m pip check
-.\gateway\.venv\Scripts\python.exe -c "import sys; print(sys.version); assert sys.prefix != sys.base_prefix; print('Virtual environment active')"
+Copy-Item gateway/config.example.toml gateway/config.local.toml
+.\gateway\.venv\Scripts\python.exe -c "from secrets import token_urlsafe; print(token_urlsafe(24))"
 ```
 
-Không cần activate nên không phải sửa PowerShell execution policy. Manifest hiện chỉ có comments vì smoke test dùng standard library. Gateway server, phyphox/MQTT clients, RPC routing, AI và UI chưa được triển khai.
+Điền token vừa tạo vào `board.token` trong `gateway/config.local.toml` và cấu hình cục bộ của firmware. Khi thử board qua Wi-Fi, đặt `server.bind = "0.0.0.0"` và dùng IP của PC trên mạng LAN làm địa chỉ Gateway trong firmware. Dashboard vẫn mở trên PC qua loopback. Board, điện thoại và PC cần liên lạc được qua cùng mạng demo.
+
+1. Trong phyphox mở **Acceleration (without g)**, bật **Allow remote access** và bấm chạy. Chép địa chỉ HTTP mà app hiển thị vào `phyphox.url`. Để điện thoại yên trong 12 cửa sổ đầu, khoảng 12 giây với cấu hình mẫu. [phyphox Remote Interface](https://phyphox.org/docs/remote-interface/)
+2. Để chạy với CoreIOT, dùng device có bật **Is gateway**. Điền broker host, port, Gateway access token và TLS theo cấu hình tenant đã xác minh. Hai ID node và tên profile phải khớp với phần CoreIOT của nhóm. Giữ `coreiot.enabled = false` khi kiểm thử riêng trên PC. [ThingsBoard Gateway API](https://thingsboard.io/docs/reference/gateway-api/overview/)
+3. Khởi động Gateway và mở dashboard tại `http://127.0.0.1:8088/`. Python cần chạy từ root của repo.
+
+```powershell
+.\gateway\.venv\Scripts\python.exe -m gateway --config gateway/config.local.toml
+.\gateway\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Nếu chỉ chạy local, Gateway và test dùng Python standard library. Khi bật CoreIOT, `requirements.txt` cung cấp Paho MQTT cùng phiên bản đã dùng ở nhánh P03. File cấu hình cục bộ và SQLite mặc định được Git ignore.
+
+## P04 · giao tiếp Gateway v1
+
+Các ID mặc định đề xuất là `desk-board` và `desk-phone`. Đội review tên ID, profile, GPIO, broker và giới hạn thời gian của widget trước khi dùng cấu hình chung. GPIO do firmware xác định.
+
+| Luồng | Giao tiếp | Dữ liệu hoặc kết quả |
+|---|---|---|
+| YoloUNO → PC | `POST /api/v1/devices/{board-id}/telemetry` | JSON `{"light_raw":1200,"led_on":false}`. Giá trị ADC 12 bit từ 0 đến 4095, với trạng thái LED boolean. HTTP 202 trả `ts` theo đồng hồ PC, Unix ms. |
+| PC → YoloUNO | Board gọi `GET /api/v1/devices/{board-id}/commands/next` | HTTP 204 khi trống. HTTP 200 trả `{"id":"…","method":"setLed","params":{"enabled":true}}`. Đề xuất poll mỗi 250–500 ms. |
+| YoloUNO → PC | `POST /api/v1/devices/{board-id}/commands/{id}/ack` | Sau khi áp dụng trạng thái, gửi `{"ok":true,"led_on":true}`. Khi thao tác lỗi gửi `{"ok":false}`. Poll có thể trả lại cùng ID đến khi ACK hoặc hết hạn. Cùng ID và trạng thái nên được xử lý lặp an toàn. |
+| PC → phyphox | `GET /get?acc_time&accX&accY&accZ` | Lấy mẫu cuối của từng buffer khi thí nghiệm đang chạy. `acc_x`, `acc_y`, `acc_z` dùng m/s² và `phone_elapsed_s` là thời gian tương đối trong thí nghiệm. Timestamp cloud do PC đặt. |
+| PC → CoreIOT | QoS 1, `v1/gateway/connect`, `v1/gateway/telemetry`, `v1/gateway/disconnect` | Đăng ký mỗi `device` và `type` khi kết nối. Bản tin telemetry gộp theo ID thành `{"desk-board":[{"ts":…,"values":{…}}],"desk-phone":[…]}`. |
+| CoreIOT ↔ PC | `v1/gateway/rpc` hai chiều | Widget gửi `setLed` cho board, với `params` boolean hoặc object có `enabled`. Gateway trả đúng `device` và `id` của RPC. Thành công trả `{"success":true,"led_on":true,"duration_ms":…}` sau ACK. Lỗi trả `{"success":false,"error":"device_timeout"}` hoặc mã lỗi tương ứng. |
+
+Các route của board yêu cầu `Authorization: Bearer <board.token>`. POST dùng `Content-Type: application/json`. HTTP 401 báo thiếu/xác thực sai, 400 báo body sai, 404 báo ID không tồn tại, 409 báo lệnh đã hết hạn hoặc ACK không khớp. Timeout mặc định 5 giây, nên đặt timeout widget ít nhất 10 giây. Lệnh là đặt trạng thái tuyệt đối để lần gửi lại cùng ID không đảo LED ngoài ý muốn.
+
+Gateway ghi độ trễ lệnh từ lúc xếp hàng đến khi nhận ACK tại PC. Mẫu chờ CoreIOT nằm trong RAM, giới hạn 1.000 mẫu. Sau khi kết nối lại, Gateway đăng ký hai node và gửi lại hàng đợi, với timestamp giữ nguyên cho lần gửi lại. Bộ đếm dropped hiển thị trên dashboard khi hàng đợi đầy. CoreIOT UI cần được kiểm tra riêng để xác nhận dữ liệu đã hiển thị sau PUBACK.
+
+## Demo và thu minh chứng
+
+| Tiêu chí | Cảnh cần quay | Minh chứng để đưa vào báo cáo |
+|---|---|---|
+| T08 | Cả hai node có dữ liệu trên CoreIOT. Bật/tắt LED từ widget và quay LED thật cùng kết quả RPC. | Video, telemetry của hai node, kết quả ACK, log trường hợp hết hạn khi board mất kết nối. |
+| T09 | Giữ điện thoại yên đến hết hiệu chuẩn, di chuyển rồi để yên. Qua dashboard cloud kiểm tra `motion_event` và `motion_active`. | Trạng thái baseline, ngưỡng học được, timestamp sự kiện và bản ghi trên CoreIOT. Mô hình dùng RMS mỗi 5 mẫu và median/MAD học từ 12 cửa sổ nền. |
+| T10 | Đổi mức sáng thật và bấm **Turn on** hoặc **Turn off** trên dashboard PC. | Đồ thị, trạng thái LED và xác nhận lệnh. |
+| T15 | Mở Gateway trên CoreIOT và đối chiếu hai node theo ID và timestamp. Dừng/kết nối lại, kiểm tra dữ liệu tiếp tục xuất hiện. | Danh sách hai node, hình ảnh trước/sau và log đăng ký lại. |
+| N06, dự phòng | Cho điện thoại tạo sự kiện, khởi động lại Gateway, xem log vẫn còn và xuất CSV. | Video giao diện tự phát hiện và lưu sự kiện, kèm CSV ghi được. |
+
+Mỗi test phần cứng lặp ít nhất ba lần cho báo cáo. Đo độ trễ lệnh từ `duration_ms`, ghi điều kiện mạng và nêu điểm đo. Video cần phân biệt test phần mềm dùng MQTT mô phỏng với thiết bị và CoreIOT thật. Khi quay, lấy cảnh kết quả và tránh hiển thị token trong cấu hình.
 
 ## Coding conventions bắt buộc
 
@@ -119,6 +163,6 @@ git switch -c feat/dat-<task-id>-<short-description>
 
 Chưa cần runtime configuration nên Phase 00 không định nghĩa schema hay keys giả. Khi triển khai, chỉ commit template `.env.example` hoặc `secrets.example.json` với giá trị trống/placeholder; cấu hình thật dùng `.env`, `*.local.*` hoặc `secrets.*` đã ignore. Không đưa credentials vào build flags, Serial, export JSON, Git history, screenshot hay video. Xem `git diff --cached` và `git ls-files` trước commit; `.gitignore` không bảo vệ file đã tracked. Rà soát exports trong `coreiot/` trước thêm vào Git.
 
-## Phạm vi baseline
+## Phạm vi kiểm thử
 
-Đã chuẩn bị build configuration, firmware Serial, dependency manifest Python, chỗ lưu CoreIOT artifacts và quy ước cộng tác. Chưa triển khai P01/P03/P04, nghiệp vụ firmware/Gateway/CoreIOT, FreeRTOS tasks của nhóm, OTA, TinyML, RuleChain, notification, local ThingsBoard, report hoặc video. Không suy diễn build PASS thành hardware PASS hay điểm số assignment. Các kết quả phần cứng và đăng nhập cloud phải được xác minh riêng.
+Test Gateway chạy local HTTP thật và mô phỏng nguồn đo hoặc MQTT để kiểm tra luồng xử lý. Các mục nghiệm thu phần cứng và CoreIOT cần chạy với firmware YoloUNO, điện thoại phyphox và tenant thật. Firmware trên nhánh này vẫn là chương trình Serial của baseline.
