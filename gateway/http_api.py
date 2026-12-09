@@ -2,6 +2,7 @@
 
 import json
 import logging
+import math
 import re
 import socket
 import sqlite3
@@ -34,11 +35,15 @@ class HttpError(ValueError):
 
 
 def _board_values(body):
-    light = body.get("light_raw")
+    temperature = body.get("temperature_c")
+    humidity = body.get("humidity_pct")
     led = body.get("led_on")
-    if type(light) is not int or not 0 <= light <= 4095 or type(led) is not bool:
+    if (type(temperature) not in (int, float) or not -40 <= temperature <= 80
+            or not math.isfinite(temperature)
+            or type(humidity) not in (int, float) or not 0 <= humidity <= 100
+            or not math.isfinite(humidity) or type(led) is not bool):
         raise HttpError(400, "invalid_telemetry")
-    return {"light_raw": light, "led_on": led}
+    return {"temperature_c": float(temperature), "humidity_pct": float(humidity), "led_on": led}
 
 
 class GatewayServer(ThreadingHTTPServer):

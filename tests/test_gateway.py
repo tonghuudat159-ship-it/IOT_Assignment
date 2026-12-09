@@ -119,16 +119,23 @@ class GatewayTests(unittest.TestCase):
 
     def test_device_auth_validation_and_dashboard_assets(self):
         path = f"/api/v1/devices/{BOARD}/telemetry"
-        status, _ = self.request("POST", path, {"light_raw": 600, "led_on": False})
+        status, _ = self.request("POST", path, {"temperature_c": 26.4, "humidity_pct": 58.2, "led_on": False})
         self.assertEqual(status, 401)
-        status, _ = self.request("POST", path, {"light_raw": True, "led_on": False}, board=True)
+        status, _ = self.request("POST", path, {"temperature_c": True, "humidity_pct": 58.2, "led_on": False}, board=True)
+        self.assertEqual(status, 400)
+        status, _ = self.request("POST", path, {"temperature_c": 26.4, "humidity_pct": 101, "led_on": False}, board=True)
+        self.assertEqual(status, 400)
+        status, _ = self.request("POST", path, {"temperature_c": 10 ** 400, "humidity_pct": 58.2, "led_on": False}, board=True)
         self.assertEqual(status, 400)
         status, _ = self.request("POST", path, {"light_raw": 600, "led_on": False}, board=True)
+        self.assertEqual(status, 400)
+        status, _ = self.request("POST", path, {"temperature_c": 26.4, "humidity_pct": 58.2, "led_on": False}, board=True)
         self.assertEqual(status, 202)
         status, state = self.request("GET", "/api/local/state")
         self.assertEqual(status, 200)
         self.assertTrue(state["devices"][BOARD]["online"])
-        self.assertEqual(state["devices"][BOARD]["sample"]["values"]["light_raw"], 600)
+        self.assertEqual(state["devices"][BOARD]["sample"]["values"]["temperature_c"], 26.4)
+        self.assertEqual(state["devices"][BOARD]["sample"]["values"]["humidity_pct"], 58.2)
         self.assertEqual(self.request("GET", "/", headers={"Host": "desk.invalid"})[0], 403)
         self.assertEqual(self.request("GET", "/", headers={"Origin": "http://desk.invalid"})[0], 403)
         self.assertEqual(self.request("GET", "/")[0], 200)
@@ -163,12 +170,12 @@ class GatewayTests(unittest.TestCase):
 
     def test_coreiot_multi_device_telemetry_and_rpc_roundtrip(self):
         self.state.record(PHONE, {"acc_x": 0.3})
-        self.state.record(BOARD, {"light_raw": 500, "led_on": False})
+        self.state.record(BOARD, {"temperature_c": 26.4, "humidity_pct": 58.2, "led_on": False})
         mqtt = self.connect_bridge()
         batch = wait_for(lambda: next(
             (data for topic, data, qos in mqtt.records
              if topic == "v1/gateway/telemetry" and set(data) == set(DEVICES) and qos == 1), None))
-        self.assertEqual(batch[BOARD][0]["values"]["light_raw"], 500)
+        self.assertEqual(batch[BOARD][0]["values"]["temperature_c"], 26.4)
         self.assertEqual(batch[PHONE][0]["values"]["acc_x"], 0.3)
         announces = [data["device"] for topic, data, _ in mqtt.records if topic == "v1/gateway/connect"]
         self.assertEqual(announces, list(DEVICES))
@@ -203,14 +210,14 @@ class GatewayTests(unittest.TestCase):
                     if topic in (CONNECT_TOPIC, DISCONNECT_TOPIC)]
 
         self.assertEqual(presence(), [])
-        self.state.record(BOARD, {"light_raw": 500})
+        self.state.record(BOARD, {"temperature_c": 26.4, "humidity_pct": 58.2})
         wait_for(lambda: presence() == [(CONNECT_TOPIC, BOARD)])
         self.assertTrue(self.state.snapshot()["devices"][BOARD]["online"])
 
         clock.now = self.state.offline_timeout
         self.assertFalse(self.state.snapshot()["devices"][BOARD]["online"])
         wait_for(lambda: presence() == [(CONNECT_TOPIC, BOARD), (DISCONNECT_TOPIC, BOARD)])
-        self.state.record(BOARD, {"light_raw": 400})
+        self.state.record(BOARD, {"temperature_c": 25.9, "humidity_pct": 59.0})
         wait_for(lambda: presence() == [
             (CONNECT_TOPIC, BOARD), (DISCONNECT_TOPIC, BOARD), (CONNECT_TOPIC, BOARD),
         ])
@@ -225,7 +232,7 @@ class GatewayTests(unittest.TestCase):
     def test_coreiot_keeps_stale_samples_queued_without_blocking_a_live_node(self):
         clock = SimpleNamespace(now=0.0)
         self.state.clock = lambda: clock.now
-        original_timestamp = self.state.record(BOARD, {"light_raw": 500})
+        original_timestamp = self.state.record(BOARD, {"temperature_c": 26.4, "humidity_pct": 58.2})
         clock.now = self.state.offline_timeout
         self.state.record(PHONE, {"acc_x": 0.3})
         mqtt = self.connect_bridge()
@@ -239,17 +246,17 @@ class GatewayTests(unittest.TestCase):
                           if topic == CONNECT_TOPIC], [PHONE])
         wait_for(lambda: self.state.snapshot()["queued_samples"] == 1)
 
-        self.state.record(BOARD, {"light_raw": 400})
+        self.state.record(BOARD, {"temperature_c": 25.9, "humidity_pct": 59.0})
         recovered = wait_for(lambda: next((batch[BOARD] for batch in telemetry()
                                            if BOARD in batch), None))
-        self.assertEqual([sample["values"]["light_raw"] for sample in recovered], [500, 400])
+        self.assertEqual([sample["values"]["temperature_c"] for sample in recovered], [26.4, 25.9])
         self.assertEqual(recovered[0]["ts"], original_timestamp)
         wait_for(lambda: self.state.snapshot()["queued_samples"] == 0)
 
     def test_coreiot_reconciles_announcements_after_mqtt_reconnect(self):
         clock = SimpleNamespace(now=0.0)
         self.state.clock = lambda: clock.now
-        self.state.record(BOARD, {"light_raw": 500})
+        self.state.record(BOARD, {"temperature_c": 26.4, "humidity_pct": 58.2})
         self.state.record(PHONE, {"acc_x": 0.3})
         mqtt = self.connect_bridge()
 
