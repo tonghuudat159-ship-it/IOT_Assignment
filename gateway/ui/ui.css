@@ -27,15 +27,14 @@ h1 { font-size: clamp(2.15rem, 5vw, 3.15rem); line-height: 1.13; letter-spacing:
 .panel { padding: 20px 22px; background: var(--surface); border: 1px solid var(--edge); border-radius: 14px; }
 .panel-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
 h2 { font-size: 1.16rem; letter-spacing: -.02em; }
-.panel-head p, .chart-caption, .command-result { color: var(--muted); font-size: .86rem; }
+.panel-head p, .sample-time, .command-result { color: var(--muted); font-size: .86rem; }
 .chip { color: var(--muted); font-size: .78rem; border: 1px solid var(--edge); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
 .chip.live { color: var(--accent); border-color: #3e7e71; }
 .chip.warning { color: var(--warning); }
-.reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 8px 0 3px; color: var(--muted); }
+.climate-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+.reading { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; border-top: 1px solid var(--edge); color: var(--muted); }
 .reading strong { font-size: 2.6rem; line-height: 1.15; color: #eff9fb; font-variant-numeric: tabular-nums; }
-.chart { height: 90px; margin-top: 11px; }
-canvas { display: block; width: 100%; height: 100%; }
-.chart-caption { display: flex; justify-content: space-between; margin-top: 4px; }
+.sample-time { margin-top: 16px; }
 .led-state { display: flex; align-items: center; gap: 12px; margin: 20px 0; font-size: 1.55rem; }
 .led-state span { width: 17px; height: 17px; border: 1px solid #84959d; border-radius: 50%; }
 .led-state.lit span { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 18px #77e3c249; }

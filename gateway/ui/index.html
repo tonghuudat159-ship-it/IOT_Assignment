@@ -16,22 +16,22 @@
         <div class="intro">
             <div>
                 <h1>Desk Monitor</h1>
-                <p>Light, motion and LED control on the local network.</p>
+                <p>Temperature, humidity, motion and LED control on the local network.</p>
             </div>
             <p id="gateway-message" role="status">Connecting to the gateway…</p>
         </div>
 
         <div class="grid">
-            <section class="panel light-panel" aria-labelledby="light-heading">
+            <section class="panel climate-panel" aria-labelledby="climate-heading">
                 <div class="panel-head">
-                    <div><h2 id="light-heading">Light level</h2><p id="board-id">YoloUNO</p></div>
+                    <div><h2 id="climate-heading">Room conditions</h2><p id="board-id">YoloUNO · DHT20</p></div>
                     <span id="board-status" class="chip">Waiting</span>
                 </div>
-                <div class="reading"><strong id="light-level">—</strong><span>ADC counts</span></div>
-                <div class="chart">
-                    <canvas id="light-chart" role="img" aria-label="Recent light measurements, from 0 to 4095 ADC counts"></canvas>
+                <div class="climate-readings">
+                    <div class="reading"><strong id="temperature-level">—</strong><span>°C · temperature</span></div>
+                    <div class="reading"><strong id="humidity-level">—</strong><span>% RH · humidity</span></div>
                 </div>
-                <div class="chart-caption"><span>Recent samples</span><span>0–4095 ADC</span></div>
+                <p id="board-sample-time" class="sample-time">Waiting for a sensor sample.</p>
             </section>
 
             <section class="panel control-panel" aria-labelledby="control-heading">
