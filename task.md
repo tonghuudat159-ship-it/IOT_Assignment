@@ -6,7 +6,7 @@
 
 **Việc tiếp theo theo thứ tự:** (1) Viết review contract DHT20 và merge branch `feat/khang-dht20-app` sau P04; (2) review/merge `feat/khang-e06-ota`; (3) xác minh chân I²C1/LED và flash khi nhận board, chạy P02/E01 thật; (4) chạy E04/E05/E06 board→PC và OTA v1→v2; (5) quay lại E02/E03 với phyphox và phone RPC; (6) tiếp tục TinyML trên branch riêng. Mỗi bước cần log/ảnh/video thật trước khi đánh dấu hoàn tất.
 
-**Kiểm tra branch PR DHT20:** 10/10 test Gateway và 3/3 test dashboard PASS trên nền P04 mới của Viết; PlatformIO build/link cần chạy lại sau khi sắp xếp branch. Chưa flash, chưa thử board/phone/CoreIOT thật.
+**Kiểm tra branch PR DHT20:** 10/10 test Gateway và 3/3 test dashboard PASS trên nền P04 mới của Viết; PlatformIO build/link `e01_dht20_live`, `e04_web`, `e05_gateway` PASS với cấu hình tạm chỉ dùng để biên dịch, đã xóa sau build. Chưa flash, chưa thử board/phone/CoreIOT thật.
 
 ## 1. Nguồn yêu cầu và phạm vi
 
