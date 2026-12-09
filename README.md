@@ -162,3 +162,30 @@ Chưa cần runtime configuration nên Phase 00 không định nghĩa schema hay
 ## Phạm vi baseline
 
 Đã chuẩn bị build configuration, firmware Serial, dependency manifest Python, chỗ lưu CoreIOT artifacts và quy ước cộng tác. Chưa triển khai P01/P03/P04, nghiệp vụ firmware/Gateway/CoreIOT, FreeRTOS tasks của nhóm, OTA, TinyML, RuleChain, notification, local ThingsBoard, report hoặc video. Không suy diễn build PASS thành hardware PASS hay điểm số assignment. Các kết quả phần cứng và đăng nhập cloud phải được xác minh riêng.
+
+## C02: CoreIOT monitoring and control dashboard
+
+The [assignment dashboard](https://app.coreiot.io/dashboards/9e030b00-f30d-11f1-8f3c-9d5fb269b645) is saved in CoreIOT and requires access to our tenant. Its native export is `coreiot/dashboards/monitoring_control_dashboard.json`. It contains an overview, five latest-value cards, two history charts, two LED request buttons and a Board RPC diagnostic terminal. Desktop and mobile layouts were checked after reload. The default history window is the last 15 minutes with no aggregation.
+
+C02 is **partial; acceptance is blocked and peer review is pending**. C01 [PR #55](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/55) has saved `IoT261 Board` and `IoT261 Phone` profiles, but no suitable solution template was applied. The two production downstream devices and Gateway are still missing. C01/P04 are unmerged dependencies; no source from either branch was copied into this branch.
+
+| Alias | Provisional name filter | Active telemetry bindings |
+|---|---|---|
+| YoloUNO | `desk-board` | `light_raw` in ADC counts; `led_on` reported state |
+| Smartphone | `desk-phone` | `acc_x`, `acc_y`, `acc_z` in m/s², from phyphox Acceleration (without g) |
+
+These names and keys follow [P04 PR #54](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54) at `36d4b72a85b761183efdc3c3b0a956cbcf608748`, provisionally authorized by Dat. CoreIOT's Entity name filter uses **starts-with** matching. After G02 registers the real devices, verify the unique exact names and profiles, then select explicit production entities before commissioning RPC. Do not bind these controls to P03 test devices or an unknown Gateway.
+
+LED buttons prepare two-way `setLed` requests with `{"enabled":true}` or `{"enabled":false}`, a 10-second timeout, error display and no persistent RPC. No command was executed. Button clicks and transport replies do not prove physical LED state; inspect the correlated application response, reported `led_on`, firmware ACK and physical LED. The native diagnostic terminal shows replies to commands entered in that terminal; it is not a shared response monitor for the two buttons. Application-level failure handling and reported boolean formatting still need live verification.
+
+Phone Start/Stop and measurement-state widgets are not bound because the current G03 proposal rejects phone commands and defines no supported methods or published measurement-state key. Gateway/device health remains Unknown. Last-update labels describe telemetry age, not connectivity. Empty cards show native N/A/no-data messages. No samples, online status or successful hardware results were fabricated. The static HTML overview uses only explanatory text/CSS; its native export retains unused built-in sample datasource metadata, which is not displayed as sensor data or published.
+
+Validate the exported configuration offline with Python 3.10 or later:
+
+```powershell
+python tests/coreiot/validate_c02_dashboard.py
+```
+
+For another tenant, inspect existing dashboards and export any dashboard you plan to change. Use CoreIOT's native Import dashboard action with the native JSON, review name conflicts and remap both aliases to verified devices. Reopen and export the result. Import/restore on a clean tenant was **not tested**; the export does not provision profiles, devices, Gateway credentials or missing G03 methods. All widgets reference built-in types; availability must be checked on the destination platform. Git merge/revert does not apply or roll back cloud changes.
+
+Detailed explanations, 29 test records, before/after inventory, native exports and real screenshots are local at `Development_Docs/04_C02_CoreIOT_Dashboard/`, outside Git. An agreed evidence-sharing location is still needed for team review. Full C02/T11 acceptance needs actual template/profile use, real telemetry, physical RPC and peer evidence. The earlier baseline sections describe previous phases; this section records the current C02 preparation. No C03 work has started.
