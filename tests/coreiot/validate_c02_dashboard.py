@@ -62,9 +62,9 @@ def validate(data):
             "Expected last fifteen minutes")
     require(window["aggregation"]["type"] == "NONE", "Unexpected aggregation")
     widgets = config["widgets"]
-    require(len(widgets) == 11, "Expected eleven saved widgets")
+    require(len(widgets) == 13, "Expected thirteen DHT20 widgets")
     latest, charts, commands, terminals, static = [], [], [], [], []
-    expected_keys = {"light_raw": ("YoloUNO", "counts"), "led_on": ("YoloUNO", ""),
+    expected_keys = {"temperature_c": ("YoloUNO", "°C"), "humidity_pct": ("YoloUNO", "% RH"), "led_on": ("YoloUNO", ""),
                      "acc_x": ("Smartphone", "m/s²"), "acc_y": ("Smartphone", "m/s²"),
                      "acc_z": ("Smartphone", "m/s²")}
     for identifier, widget in widgets.items():
@@ -114,8 +114,8 @@ def validate(data):
         elif kind == "static":
             require(widget["typeFullFqn"] == "system.cards.html_card", "Unexpected static widget")
             html = c["settings"]["cardHtml"]
-            require("Unknown" in html and "No solution template applied" in html
-                    and "No live telemetry or physical RPC verified" in html,
+            require("Unknown" in html and "No suitable solution template applied" in html
+                    and "No live DHT20 telemetry or physical RPC verified" in html,
                     "Keep incomplete-state notice explicit")
             require("<script" not in html.lower(), "Static overview must not execute scripts")
             # CoreIOT includes an unused sample datasource in this native static-card export.
@@ -124,8 +124,8 @@ def validate(data):
         else:
             raise ValueError("Unexpected widget type")
     require(sorted(latest) == sorted(expected_keys), "Latest-value coverage differs")
-    require(sorted(charts) == [("acc_x", "acc_y", "acc_z"), ("light_raw",)],
-            "Keep ADC and acceleration histories separate")
+    require(sorted(charts) == [("acc_x", "acc_y", "acc_z"), ("humidity_pct",), ("temperature_c",)],
+            "Keep temperature, humidity and acceleration histories separate")
     require(sorted(commands) == [False, True] and len(terminals) == 1 and len(static) == 1,
             "Unexpected command, diagnostic or overview coverage")
     require(data.get("resources") == [], "Review embedded dependencies before importing")
@@ -143,8 +143,8 @@ def main():
         count = validate(data)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         parser.exit(1, "C02 validation failed: invalid export, binding, layout or credential field.\n")
-    print(f"PASS: {count} widgets, provisional bindings, RPC configuration and layout checked offline.")
-    print("Live data, exact production targets, physical RPC and restore remain unverified.")
+    print(f"PASS: {count} widgets, DHT20 bindings, RPC configuration and layout checked offline.")
+    print("DHT20 live deployment, real data, exact targets, physical RPC and restore remain unverified.")
 
 
 if __name__ == "__main__":

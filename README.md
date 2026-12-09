@@ -210,30 +210,18 @@ Gateway dùng mẫu `gateway/config.example.toml` với giá trị trống cho c
 
 Firmware mặc định dùng Serial baseline. Các kết quả compile/link và giới hạn phần cứng nằm trong phần compatibility builds từ PR #53. Test Gateway dùng HTTP local và mô phỏng MQTT, nguồn đo và trình duyệt để kiểm tra luồng xử lý. Nghiệm thu phần cứng và CoreIOT cần firmware YoloUNO, điện thoại phyphox và tenant thật.
 
-## C02: CoreIOT monitoring and control dashboard
+## C02: DHT20 monitoring and control dashboard
 
-The [assignment dashboard](https://app.coreiot.io/dashboards/9e030b00-f30d-11f1-8f3c-9d5fb269b645) is saved in CoreIOT and requires access to our tenant. Its native export is `coreiot/dashboards/monitoring_control_dashboard.json`. It contains an overview, five latest-value cards, two history charts, two LED request buttons and a Board RPC diagnostic terminal. Desktop and mobile layouts were checked after reload. The default history window is the last 15 minutes with no aggregation.
+The dashboard configuration at `coreiot/dashboards/monitoring_control_dashboard.json` now uses DHT20 `temperature_c` (°C) and `humidity_pct` (% RH), while retaining reported `led_on`, phone `acc_x/y/z` (m/s²), and two-way `setLed` true/false requests with a 10-second timeout. DHT20 is one sensor measuring two quantities; the phone remains the separate sensor node. Thirteen widgets provide six latest values, three separate-unit histories, overview, two LED request buttons and a diagnostic terminal. The last-15-minute window uses no aggregation.
 
-C02 is **partial; acceptance is blocked and peer review is pending**. C01 [PR #55](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/55) has saved `IoT261 Board` and `IoT261 Phone` profiles, but no suitable solution template was applied. The two production downstream devices and Gateway are still missing. C01/P04 are unmerged dependencies; no source from either branch was copied into this branch.
+**Deployment status:** this revision is edited from the earlier native export and has not been applied or re-exported from CoreIOT. Browser access is unavailable for this chat. The existing live dashboard still uses the previous light mapping. Previous native exports and screenshots are historical evidence, not proof of DHT20 deployment. Do not report live DHT20 readings, physical RPC, layout verification of this revision or clean-tenant restore as passed.
 
-| Alias | Provisional name filter | Active telemetry bindings |
-|---|---|---|
-| YoloUNO | `desk-board` | `light_raw` in ADC counts; `led_on` reported state |
-| Smartphone | `desk-phone` | `acc_x`, `acc_y`, `acc_z` in m/s², from phyphox Acceleration (without g) |
+The DHT20 mapping follows Khang's `feat/khang-dht20-app` at `247d4f113e9995afe9677471ca7ced1d73067c31`, authorized by Dat after review feedback. Viết must review the updated firmware/Gateway interface. Current main at `19d2a5c` includes merged P04 PR #54 but still requires `light_raw`; it rejects DHT20-only telemetry with `invalid_telemetry`. Coordinate the DHT20 producer/Gateway change before commissioning. This branch changes no Gateway or firmware source.
 
-These names and keys follow [P04 PR #54](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54) at `36d4b72a85b761183efdc3c3b0a956cbcf608748`, provisionally authorized by Dat. CoreIOT's Entity name filter uses **starts-with** matching. After G02 registers the real devices, verify the unique exact names and profiles, then select explicit production entities before commissioning RPC. Do not bind these controls to P03 test devices or an unknown Gateway.
+YoloUNO and Smartphone aliases retain provisional starts-with name filters `desk-board` and `desk-phone`. Verify exact unique identities and IoT261 Board/Phone profile assignment, then select explicit targets before RPC. Native controls do not establish physical success; verify application response, firmware ACK, reported state and actual LED. The diagnostic terminal displays only its own commands' responses. Phone Start/Stop methods and published measurement-state semantics remain missing. Health stays Unknown; missing data must not be replaced by zero or synthetic samples.
 
-LED buttons prepare two-way `setLed` requests with `{"enabled":true}` or `{"enabled":false}`, a 10-second timeout, error display and no persistent RPC. No command was executed. Button clicks and transport replies do not prove physical LED state; inspect the correlated application response, reported `led_on`, firmware ACK and physical LED. The native diagnostic terminal shows replies to commands entered in that terminal; it is not a shared response monitor for the two buttons. Application-level failure handling and reported boolean formatting still need live verification.
+Validate with `python tests/coreiot/validate_c02_dashboard.py` (Python 3.10+). It checks DHT20 units, active data sources, aliases, two-way boolean requests and layout geometry offline. It preserves native widget structure and unused static-card metadata; there is no generated live source. Offline PASS does not mean cloud or hardware PASS.
 
-Phone Start/Stop and measurement-state widgets are not bound because the current G03 proposal rejects phone commands and defines no supported methods or published measurement-state key. Gateway/device health remains Unknown. Last-update labels describe telemetry age, not connectivity. Empty cards show native N/A/no-data messages. No samples, online status or successful hardware results were fabricated. The static HTML overview uses only explanatory text/CSS; its native export retains unused built-in sample datasource metadata, which is not displayed as sensor data or published.
+To deploy when access is restored, back up the existing dashboard, apply/remap the reviewed configuration through CoreIOT's native UI/import workflow without creating duplicates, save/reload, inspect desktop/mobile layouts and export again. Conflict/overwrite behavior and clean-tenant restoration remain untested. The export does not provision profiles, devices or credentials. Git merge/revert does not apply or roll back cloud state.
 
-Validate the exported configuration offline with Python 3.10 or later:
-
-```powershell
-python tests/coreiot/validate_c02_dashboard.py
-```
-
-For another tenant, inspect existing dashboards and export any dashboard you plan to change. Use CoreIOT's native Import dashboard action with the native JSON, review name conflicts and remap both aliases to verified devices. Reopen and export the result. Import/restore on a clean tenant was **not tested**; the export does not provision profiles, devices, Gateway credentials or missing G03 methods. All widgets reference built-in types; availability must be checked on the destination platform. Git merge/revert does not apply or roll back cloud changes.
-
-Detailed explanations, 29 test records, before/after inventory, native exports and real screenshots are local at `Development_Docs/04_C02_CoreIOT_Dashboard/`, outside Git. An agreed evidence-sharing location is still needed for team review. Full C02/T11 acceptance needs actual template/profile use, real telemetry, physical RPC and peer evidence. The earlier baseline sections describe previous phases; this section records the current C02 preparation. No C03 work has started.
-
+C01 PR #55 is updated separately for the same mapping. C01 solution-template acceptance, production registration, live/physical evidence, peer review and agreed evidence sharing remain pending. Local records are under `Development_Docs/04_C02_CoreIOT_Dashboard/`; see the DHT20 revision note before older phase records. No C03 work or PR merge is performed.
