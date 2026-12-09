@@ -102,7 +102,32 @@ pio run -d firmware/yolo_uno -e e05_gateway
 
 Chỉ upload sau khi có board và đã kiểm flash/pin. Từ PC mở `http://<board-ip>/` để xem °C/% RH và LED; mở `http://127.0.0.1:8088/` để xem Gateway. Firmware E05 gửi JSON `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}` lên endpoint P04; mẫu DHT20 lỗi không được gửi. Board poll lệnh mỗi 0,5 giây, telemetry mỗi 2 giây, thử lại ACK sau lỗi mạng. Build và test mock không thay thế thử board→PC/LED thật.
 
-Model DHT20 của [repo TinyML tham khảo](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor) chưa được nhúng vào firmware branch này; cần kiểm dataset, training metric, normalization, RAM và inference trên YoloUNO trước khi claim T04/T05.
+HTTP client này tham khảo cách đặt timeout/Authorization và đóng kết nối trong [`ce_http_client.cpp` của dự án cũ](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/ce_http_client.cpp); endpoint/lệnh theo P04, còn telemetry đổi sang DHT20. Trên Windows, `ArduinoHttpClient` có `HttpClient.h` trùng tên không phân biệt hoa/thường với `HTTPClient.h` của ESP32; riêng env E05 dùng `lib_ignore = ArduinoHttpClient` để chọn đúng thư viện ESP32.
+
+## E06: nạp firmware qua Wi-Fi từ web YoloUNO
+
+Môi trường `e06_web_ota` giữ E01 DHT20, E04 dashboard và E05 Gateway, đồng thời thêm trang **`http://<board-ip>/ota`**. Từ PC cùng LAN, mở trang này bằng trình duyệt, đăng nhập bằng tài khoản OTA rồi chọn file `firmware.bin` do PlatformIO build. Board ghi image vào OTA app slot còn lại, trả kết quả và khởi động lại sau 2 giây. Trang `/ota` và `GET /api/ota/status` cho xem version đang chạy, flash nhận diện và kích thước slot; trang dashboard có liên kết **Firmware update**. Đây là upload **PC → web server trên YoloUNO**, không đi qua PC Gateway, CoreIOT hoặc USB trong lần cập nhật OTA. Lần nạp firmware có OTA ban đầu vẫn phải qua USB.
+
+Profile hiện tại dùng `default_8MB.csv` của Arduino-ESP32: `ota_0` và `ota_1` mỗi slot `0x330000` (3.342.336 byte), có `otadata`. E06 chỉ cho upload khi runtime thấy đủ hai slot và cả hai nằm trong dung lượng flash nhận diện; cũng kiểm kích thước file, số byte thực nhận và kết quả `Update.end()`. Build/link E06 với cấu hình tạm PASS, image 820.416 byte; **chưa có board nên chưa xác nhận dung lượng flash hoặc chạy OTA thật**. [Datasheet ESP32-S3](https://documentation.espressif.com/esp32_s3_datasheet_en.pdf) nêu nhiều biến thể flash; [OhStem mô tả YoloUNO 16 MB](https://wiki.ohstem.vn/yolo_uno/yolo_uno_khoi_lenh/gioi_thieu_yolo_uno), còn board profile repo đang là 8 MB. Xác minh flash bằng `esptool flash_id` và ảnh chip/module trên board thật trước lần flash USB. Nếu board dưới 8 MB, không nạp profile này; sửa board profile và partition trước.
+
+Khi có board, copy `e06_config.example.h` thành `firmware/yolo_uno/include/e06_config.local.h`, điền tên đăng nhập, mật khẩu riêng ít nhất 16 ký tự và `E06_FIRMWARE_VERSION`. Giữ file local ngoài Git. Trình duyệt gửi upload với Basic authentication trên HTTP, nên chỉ dùng mạng Wi-Fi demo được kiểm soát, không mở port OTA ra Internet. Đường upload yêu cầu request từ trang OTA cùng origin; file sai, quá slot, thiếu byte hoặc lỗi flash sẽ không kích hoạt reboot.
+
+```powershell
+# 1. Sau khi xác minh flash, chân I²C/LED và điền e04/e05/e06_config.local.h:
+pio run -d firmware/yolo_uno -e e06_web_ota
+pio run -d firmware/yolo_uno -e e06_web_ota -t upload --upload-port COMx
+pio device monitor --port COMx --baud 115200
+
+# 2. Đổi E06_FIRMWARE_VERSION từ e06-v1 thành e06-v2, build lại:
+pio run -d firmware/yolo_uno -e e06_web_ota
+# Chọn firmware/yolo_uno/.pio/build/e06_web_ota/firmware.bin trên http://<board-ip>/ota
+```
+
+Sau OTA, mở lại `/ota`, kiểm version v2, rồi kiểm `/`, DHT20, LED và Gateway. Lưu log Serial, ảnh version trước/sau, kích thước binary, partition table và video upload qua Wi-Fi cho A09/T14. Nếu bản mới không khởi động, khôi phục qua USB bằng firmware v1 đã lưu; nhánh này chưa cấu hình bootloader rollback tự động. Không claim T14 trước khi chạy v1 → v2 trên board thật.
+
+## TinyML DHT20: phạm vi tái sử dụng
+
+Repo cũ có [`src/dht_anomaly_model.h`](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/dht_anomaly_model.h) chứa model TFLite 3.568 byte và hằng số chuẩn hóa cho nhiệt độ/độ ẩm, cùng [`src/tinyml.cpp`](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/tinyml.cpp) gọi interpreter. Không thấy dataset, script huấn luyện hay metric trong repo ở commit đó; tài liệu cũ còn nhắc file `ce_tinyml_task.cpp` không có trong tree. Vì vậy model là nguồn tham khảo cho branch A02 riêng, chưa nhập vào E01/E04/E05/E06 và chưa claim đã chạy TinyML trên YoloUNO hoặc đạt T04/T05. Cần xác minh input 2 float, normalization, ops, tensor arena, build/link và inference với DHT20 thật, rồi bổ sung provenance/metric của model.
 
 ## Chạy PC Gateway
 
