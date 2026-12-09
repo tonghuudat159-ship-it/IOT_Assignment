@@ -1,0 +1,29 @@
+[server]
+# Use 0.0.0.0 so the board can contact the PC over the demo LAN.
+# The dashboard and its controls are available on the PC at 127.0.0.1.
+bind = "127.0.0.1"
+port = 8088
+command_timeout = 5
+offline_timeout = 6
+event_database = "gateway.local.sqlite3"
+
+[board]
+id = "desk-board"
+profile = "IoT261 Board"
+# Set a random URL-safe token here and in the board's local configuration.
+token = ""
+
+[phyphox]
+# Use the HTTP address shown by Acceleration (without g) → Allow remote access.
+url = ""
+id = "desk-phone"
+profile = "IoT261 Phone"
+interval = 0.2
+
+[coreiot]
+enabled = false
+host = ""
+port = 8883
+tls_enabled = true
+ca_file = ""
+token = ""

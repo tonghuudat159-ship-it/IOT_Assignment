@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Desk Monitor · IoT Gateway</title>
+    <link rel="stylesheet" href="/ui.css">
+    <script src="/ui.js" defer></script>
+</head>
+<body>
+    <header class="shell masthead">
+        <div class="wordmark"><span class="signal" aria-hidden="true"></span> IoT Gateway</div>
+        <div class="connection"><span id="cloud-label" class="chip">CoreIOT · checking</span></div>
+    </header>
+    <main class="shell">
+        <div class="intro">
+            <div>
+                <h1>Desk Monitor</h1>
+                <p>Light, motion and LED control on the local network.</p>
+            </div>
+            <p id="gateway-message" role="status">Connecting to the gateway…</p>
+        </div>
+
+        <div class="grid">
+            <section class="panel light-panel" aria-labelledby="light-heading">
+                <div class="panel-head">
+                    <div><h2 id="light-heading">Light level</h2><p id="board-id">YoloUNO</p></div>
+                    <span id="board-status" class="chip">Waiting</span>
+                </div>
+                <div class="reading"><strong id="light-level">—</strong><span>ADC counts</span></div>
+                <div class="chart">
+                    <canvas id="light-chart" role="img" aria-label="Recent light measurements, from 0 to 4095 ADC counts"></canvas>
+                </div>
+                <div class="chart-caption"><span>Recent samples</span><span>0–4095 ADC</span></div>
+            </section>
+
+            <section class="panel control-panel" aria-labelledby="control-heading">
+                <div class="panel-head">
+                    <div><h2 id="control-heading">LED control</h2><p>YoloUNO actuator</p></div>
+                </div>
+                <div id="led-state" class="led-state"><span aria-hidden="true"></span><strong>Unknown</strong></div>
+                <div class="buttons">
+                    <button id="led-on" type="button" disabled>Turn on</button>
+                    <button id="led-off" type="button" disabled>Turn off</button>
+                </div>
+                <p id="command-result" class="command-result" role="status">Waiting for the board.</p>
+            </section>
+
+            <section class="panel" aria-labelledby="motion-heading">
+                <div class="panel-head">
+                    <div><h2 id="motion-heading">Motion detection</h2><p id="phone-id">phyphox</p></div>
+                    <span id="phone-status" class="chip">Waiting</span>
+                </div>
+                <p id="motion-status" class="motion-status">Waiting for samples</p>
+                <dl class="metrics">
+                    <div><dt>Window RMS</dt><dd id="motion-rms">—</dd></div>
+                    <div><dt>Learned threshold</dt><dd id="motion-threshold">—</dd></div>
+                </dl>
+            </section>
+
+            <section class="panel" aria-labelledby="events-heading">
+                <div class="panel-head">
+                    <div><h2 id="events-heading">Event log</h2><p>Recorded by the gateway</p></div>
+                    <button id="download-events" class="secondary" type="button" disabled>Export CSV</button>
+                </div>
+                <div class="event-scroll">
+                    <table>
+                        <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">RMS</th></tr></thead>
+                        <tbody id="event-rows"><tr><td colspan="3">No motion events yet.</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</body>
+</html>
