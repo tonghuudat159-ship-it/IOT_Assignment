@@ -1,0 +1,82 @@
+{
+  "reference": "https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor",
+  "reference_sha": "08323205e7d0564c1893396d96ccdde187fb1f29",
+  "vendored": [
+    {
+      "name": "ArduinoHttpClient",
+      "tag": "0.5.0",
+      "upstream_sha": "0a1a8ab51a1ef60d5cfbea05cbc5a9020521d6d5",
+      "source_url": "https://github.com/arduino-libraries/ArduinoHttpClient.git",
+      "license": "Apache-2.0",
+      "files": 11,
+      "bytes": 66744,
+      "active_in_baseline": false
+    },
+    {
+      "name": "ArduinoJson",
+      "tag": "v6.21.5",
+      "upstream_sha": "40ee05c065ce248192c47eb37af7a70a6935dfa6",
+      "source_url": "https://github.com/bblanchon/ArduinoJson.git",
+      "license": "MIT",
+      "files": 138,
+      "bytes": 293388,
+      "active_in_baseline": false
+    },
+    {
+      "name": "DHT20",
+      "tag": "0.2.2",
+      "upstream_sha": "3f1510a424d91c265f4abcc99768c0484f1117ea",
+      "source_url": "https://github.com/RobTillaart/DHT20.git",
+      "license": "MIT",
+      "files": 5,
+      "bytes": 10525,
+      "active_in_baseline": false
+    },
+    {
+      "name": "ElegantOTA",
+      "tag": "3.1.7",
+      "upstream_sha": "c111dc64f670ce1841e0b822b918b4ceec80d625",
+      "source_url": "https://github.com/ayushsharma82/ElegantOTA.git",
+      "license": "AGPL-3.0",
+      "files": 7,
+      "bytes": 91178,
+      "active_in_baseline": false
+    },
+    {
+      "name": "TBPubSubClient",
+      "tag": "v2.9.3",
+      "upstream_sha": "1bec7adb2c12f250c2655f8e0943e99abce64d04",
+      "source_url": "https://github.com/thingsboard/pubsubclient.git",
+      "license": "MIT",
+      "files": 5,
+      "bytes": 34268,
+      "active_in_baseline": false
+    },
+    {
+      "name": "ThingsBoard",
+      "tag": "v0.12.2",
+      "upstream_sha": "67eadb7e2026601b00ec282df076bb07814b0902",
+      "source_url": "https://github.com/thingsboard/thingsboard-client-sdk.git",
+      "license": "MIT",
+      "files": 50,
+      "bytes": 310090,
+      "active_in_baseline": false
+    }
+  ],
+  "not_imported": [
+    {
+      "name": "LCD",
+      "reason": "Exact source matches fdebrabander/Arduino-LiquidCrystal-I2C-library e3701fb3f2398a6d18bfd94a4a7f36e065d57d77; neither source nor upstream includes a redistribution license. BLOCKED pending rights confirmation."
+    }
+  ],
+  "decisions": [
+    "ArduinoHttpClient 0.6.1 in reference replaced by 0.5.0 to satisfy ThingsBoard 0.12.2 declared ^0.5.0 constraint.",
+    "PubSubClient 2.8 replaced by single ThingsBoard fork TBPubSubClient 2.9.3 required by SDK; never install both providers of PubSubClient.h.",
+    "ThingsBoard uses unmodified upstream 0.12.2, not reference watchdog timeout narrowing uint64_t to int.",
+    "ElegantOTA remains optional; AGPL notices retained. No OTA service enabled."
+  ],
+  "packaging_changes": {
+    "ElegantOTA/library.json": "Transitive dependency list removed from vendored metadata; exact ESP32 async dependencies live in library_deps.ini and are activated only by compat_ota_async. No source code changes.",
+    "ThingsBoard/library.json": "Transitive registry list removed: all three providers are vendored once at explicit compatible versions; avoids obsolete thingsboard/pubsubclient registry coordinate and duplicate JSON/client copies. No source code changes."
+  }
+}

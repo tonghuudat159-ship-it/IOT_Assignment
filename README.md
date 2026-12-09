@@ -1,36 +1,40 @@
 # IoT Assignment — HK261
 
-Dự án IoT HK261 tại HCMUT. Firmware mặc định kiểm tra Serial trên YoloUNO. PC Gateway có đầu vào cho YoloUNO và phyphox, giao diện điều khiển tại PC, phát hiện chuyển động và kết nối CoreIOT qua MQTT Gateway API.
+Baseline dùng chung cho bài tập lớn Internet of Things, HCMUT. Phase 02B chuẩn bị layout PlatformIO, optional libraries và compile/link probes; firmware mặc định vẫn chỉ Serial baseline. Không claim technology element, hardware hoặc production feature từ việc import thư viện. P03/P05 PR còn chờ review riêng.
+
+PC Gateway có đầu vào cho YoloUNO và phyphox, giao diện điều khiển tại PC, phát hiện chuyển động và kết nối CoreIOT qua MQTT Gateway API.
 
 ## Kiến trúc định hướng
 
-Một YoloUNO ESP32-S3 với cảm biến ánh sáng và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. Hợp đồng bên dưới là bản P04 để Khang và Đạt review trước khi tích hợp thiết bị và cloud của nhóm.
+Một YoloUNO ESP32-S3 với cảm biến ánh sáng và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. Local ThingsBoard chỉ là bonus riêng, chưa triển khai. Không dùng ESP-NOW khi chưa có board thứ hai và quyết định của nhóm. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. Hợp đồng P04 bên dưới để Khang và Đạt review trước khi tích hợp. GPIO và cấu hình tenant thật chờ nhóm xác nhận.
 
 ## Cấu trúc hiện có
 
 ```text
 firmware/yolo_uno/
-  boards/yolo_uno.json   Board profile phục vụ build Serial
-  src/main.cpp           setup() và loop() smoke test
-  platformio.ini         Platform và USB CDC flags
+  boards/yolo_uno.json    ESP32-S3 Serial build profile
+  include/               Firmware declarations/configuration khi có nội dung thật
+  lib/                   Six optional vendored libraries + library_inventory.json
+  src/main.cpp           Serial boot/heartbeat baseline, unchanged
+  test/                  Firmware compile/link probes, never upload
+  library_deps.ini       Exact optional registry pins
+  platformio.ini         Default baseline and compatibility environments
 gateway/
-  config.example.toml   Cấu hình mẫu
-  requirements.txt      Paho MQTT cho kết nối CoreIOT
-  ui/                   Dashboard PC và lịch sử sự kiện
-tests/test_gateway.py   Kiểm thử HTTP, RPC mô phỏng và mô hình chuyển động
-coreiot/.gitkeep          Chỗ lưu configuration exports đã loại bỏ secrets sau này
-.editorconfig            Formatting
-.gitattributes           LF trong Git
-.gitignore               Loại build outputs, local secrets, tài liệu và evidence
-README.md                Hướng dẫn chung duy nhất
+  config.example.toml    Cấu hình mẫu
+  requirements.txt       Paho MQTT cho kết nối CoreIOT
+  ui/                    Dashboard PC và lịch sử sự kiện
+tests/test_gateway.py   Kiểm thử HTTP, MQTT mô phỏng và mô hình chuyển động
+tests/test_dashboard.js Kiểm thử trạng thái lệnh trên dashboard
+coreiot/                 Sanitized configuration artifacts later
+README.md                Shared setup guide
 ```
 
-Firmware/hardware do Khang phát triển; PC Gateway/AI do Nguyễn Văn Viết phát triển; CoreIOT/QA/tổng hợp report do Đạt phụ trách theo tracker. Đây chỉ là định hướng trách nhiệm. Không tạo folder theo tên người. `shared/`, `tests/`, `scripts/` và `include/` sẽ được thêm khi có nội dung thực sự cần thiết. Tài liệu phase và evidence nằm ngoài repository trong `../Development_Docs/`.
+Firmware/hardware do Khang phát triển; PC Gateway/AI do Nguyễn Văn Viết phát triển; CoreIOT/QA/tổng hợp report do Đạt phụ trách theo tracker. Đây chỉ là định hướng trách nhiệm. Không tạo folder theo tên người. Root `contracts/`, `shared/`, `tests/`, `scripts/` chỉ thêm khi có nội dung thật. Firmware `test/` dành cho embedded probes; root `tests/` dành cho system/cloud integration, gồm P03 spikes khi PR riêng được review/merge. Tài liệu phase và evidence nằm ngoài repository trong `../Development_Docs/`.
 
 ## Yêu cầu và tình trạng xác minh
 
 - Git; Python 3.12 trở lên; PlatformIO Core 6.1.19 đã chạy trên máy setup; VS Code tùy chọn.
-- ESP32 platform được pin `platformio/espressif32@6.12.0`, Arduino ESP32 2.0.17. Không cần thư viện firmware bên ngoài.
+- ESP32 platform được pin `platformio/espressif32@6.12.0`, Arduino ESP32 2.0.17. Default baseline không kích hoạt thư viện application bên ngoài; optional packages được quản lý riêng phía dưới.
 - Board profile: ESP32-S3 240 MHz, QIO 80 MHz, flash profile 8 MB, USB native CDC, PSRAM chưa bật. Variant `esp32s3` của framework chỉ phục vụ Serial, **không phải mapping GPIO YoloUNO**. Không sử dụng các pin mặc định của variant này để nối sensor/LED.
 - Cấu hình cũ dùng variant ATOMS3 đã được thay. [Ví dụ OhStem](https://wiki.ohstem.vn/orc_bot/arduino_platformio/cau_hinh_project) nêu profile 8 MB; [trang sản phẩm](https://ohstem.vn/san-pham/yolo-uno/) có thông số flash không thống nhất. Cần kiểm tra module và flash thật trước upload. Build thành công không xác nhận revision board, flash hay PSRAM thực tế.
 - Chưa nhận diện YoloUNO USB trên máy setup và chưa flash. Cần board, cáp USB-C truyền dữ liệu; sensor/LED/phone chỉ cần cho phase sau.
@@ -104,9 +108,10 @@ Copy-Item gateway/config.example.toml gateway/config.local.toml
 ```powershell
 .\gateway\.venv\Scripts\python.exe -m gateway --config gateway/config.local.toml
 .\gateway\.venv\Scripts\python.exe -m unittest discover -s tests -v
+node --test tests/test_dashboard.js
 ```
 
-Nếu chỉ chạy local, Gateway và test dùng Python standard library. Khi bật CoreIOT, `requirements.txt` cung cấp Paho MQTT cùng phiên bản đã dùng ở nhánh P03. File cấu hình cục bộ và SQLite mặc định được Git ignore.
+Gateway local và test Python dùng standard library. Lệnh kiểm thử dashboard dùng Node.js. Khi bật CoreIOT, `requirements.txt` cung cấp Paho MQTT cùng phiên bản đã dùng ở nhánh P03. File cấu hình cục bộ và SQLite mặc định được Git ignore.
 
 ## P04 · giao tiếp Gateway v1
 
@@ -118,12 +123,12 @@ Các ID mặc định đề xuất là `desk-board` và `desk-phone`. Đội rev
 | PC → YoloUNO | Board gọi `GET /api/v1/devices/{board-id}/commands/next` | HTTP 204 khi trống. HTTP 200 trả `{"id":"…","method":"setLed","params":{"enabled":true}}`. Đề xuất poll mỗi 250–500 ms. |
 | YoloUNO → PC | `POST /api/v1/devices/{board-id}/commands/{id}/ack` | Sau khi áp dụng trạng thái, gửi `{"ok":true,"led_on":true}`. Khi thao tác lỗi gửi `{"ok":false}`. Poll có thể trả lại cùng ID đến khi ACK hoặc hết hạn. Cùng ID và trạng thái nên được xử lý lặp an toàn. |
 | PC → phyphox | `GET /get?acc_time&accX&accY&accZ` | Lấy mẫu cuối của từng buffer khi thí nghiệm đang chạy. `acc_x`, `acc_y`, `acc_z` dùng m/s² và `phone_elapsed_s` là thời gian tương đối trong thí nghiệm. Timestamp cloud do PC đặt. |
-| PC → CoreIOT | QoS 1, `v1/gateway/connect`, `v1/gateway/telemetry`, `v1/gateway/disconnect` | Đăng ký mỗi `device` và `type` khi kết nối. Bản tin telemetry gộp theo ID thành `{"desk-board":[{"ts":…,"values":{…}}],"desk-phone":[…]}`. |
+| PC → CoreIOT | QoS 1, `v1/gateway/connect`, `v1/gateway/telemetry`, `v1/gateway/disconnect` | Gateway gửi `device` và `type` khi nhận dữ liệu mới của node. Khi node quá thời gian chờ dữ liệu, Gateway gửi disconnect. Bản tin telemetry gộp theo ID thành `{"desk-board":[{"ts":…,"values":{…}}],"desk-phone":[…]}`. |
 | CoreIOT ↔ PC | `v1/gateway/rpc` hai chiều | Widget gửi `setLed` cho board, với `params` boolean hoặc object có `enabled`. Gateway trả đúng `device` và `id` của RPC. Thành công trả `{"success":true,"led_on":true,"duration_ms":…}` sau ACK. Lỗi trả `{"success":false,"error":"device_timeout"}` hoặc mã lỗi tương ứng. |
 
 Các route của board yêu cầu `Authorization: Bearer <board.token>`. POST dùng `Content-Type: application/json`. HTTP 401 báo thiếu/xác thực sai, 400 báo body sai, 404 báo ID không tồn tại, 409 báo lệnh đã hết hạn hoặc ACK không khớp. Timeout mặc định 5 giây, nên đặt timeout widget ít nhất 10 giây. Lệnh là đặt trạng thái tuyệt đối để lần gửi lại cùng ID không đảo LED ngoài ý muốn.
 
-Gateway ghi độ trễ lệnh từ lúc xếp hàng đến khi nhận ACK tại PC. Mẫu chờ CoreIOT nằm trong RAM, giới hạn 1.000 mẫu. Sau khi kết nối lại, Gateway đăng ký hai node và gửi lại hàng đợi, với timestamp giữ nguyên cho lần gửi lại. Bộ đếm dropped hiển thị trên dashboard khi hàng đợi đầy. CoreIOT UI cần được kiểm tra riêng để xác nhận dữ liệu đã hiển thị sau PUBACK.
+Gateway ghi độ trễ lệnh từ lúc xếp hàng đến khi nhận ACK tại PC. ID và profile trong cấu hình xác định danh tính node. Gateway gửi connect khi nhận được mẫu mới, gửi disconnect khi node quá `offline_timeout` (mặc định 6 giây), và gửi connect khi node có dữ liệu trở lại. Khi MQTT kết nối lại, Gateway thông báo lại các node còn dữ liệu mới. Mẫu chờ CoreIOT nằm trong RAM, giới hạn 1.000 mẫu. Mẫu của node offline được giữ để gửi khi node phục hồi, trong khi node online vẫn gửi bình thường. Timestamp gốc được giữ khi gửi lại. Bộ đếm dropped hiển thị khi hàng đợi đầy. Kiểm tra kết quả hiển thị và trạng thái node trên tenant CoreIOT thật.
 
 ## Demo và thu minh chứng
 
@@ -132,10 +137,42 @@ Gateway ghi độ trễ lệnh từ lúc xếp hàng đến khi nhận ACK tại
 | T08 | Cả hai node có dữ liệu trên CoreIOT. Bật/tắt LED từ widget và quay LED thật cùng kết quả RPC. | Video, telemetry của hai node, kết quả ACK, log trường hợp hết hạn khi board mất kết nối. |
 | T09 | Giữ điện thoại yên đến hết hiệu chuẩn, di chuyển rồi để yên. Qua dashboard cloud kiểm tra `motion_event` và `motion_active`. | Trạng thái baseline, ngưỡng học được, timestamp sự kiện và bản ghi trên CoreIOT. Mô hình dùng RMS mỗi 5 mẫu và median/MAD học từ 12 cửa sổ nền. |
 | T10 | Đổi mức sáng thật và bấm **Turn on** hoặc **Turn off** trên dashboard PC. | Đồ thị, trạng thái LED và xác nhận lệnh. |
-| T15 | Mở Gateway trên CoreIOT và đối chiếu hai node theo ID và timestamp. Dừng/kết nối lại, kiểm tra dữ liệu tiếp tục xuất hiện. | Danh sách hai node, hình ảnh trước/sau và log đăng ký lại. |
+| T15 | Mở Gateway trên CoreIOT và đối chiếu hai node theo ID và timestamp. Dừng một node quá thời gian chờ khi Gateway vẫn chạy, rồi cho node gửi dữ liệu lại. Lặp lại sau khi MQTT kết nối lại. | Trạng thái node và dữ liệu trên tenant trước/sau, cùng log connect/disconnect của Gateway. |
 | N06, dự phòng | Cho điện thoại tạo sự kiện, khởi động lại Gateway, xem log vẫn còn và xuất CSV. | Video giao diện tự phát hiện và lưu sự kiện, kèm CSV ghi được. |
 
 Mỗi test phần cứng lặp ít nhất ba lần cho báo cáo. Đo độ trễ lệnh từ `duration_ms`, ghi điều kiện mạng và nêu điểm đo. Video cần phân biệt test phần mềm dùng MQTT mô phỏng với thiết bị và CoreIOT thật. Khi quay, lấy cảnh kết quả và tránh hiển thị token trong cấu hình.
+
+## Optional libraries và compatibility builds
+
+Reference: [Khang firmware](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/tree/08323205e7d0564c1893396d96ccdde187fb1f29), commit `08323205e7d0564c1893396d96ccdde187fb1f29`. Kế thừa PlatformIO layout và library choices có kiểm tra; không copy application tasks, credentials, GPIO, backend endpoints hoặc model cũ. Full provenance/license/version decisions nằm trong `lib/library_inventory.json` và license/copyright của từng package; source bên thứ ba không phải thuật toán nhóm tự viết.
+
+| Library | Prepared version / method | License | Status |
+|---|---|---|---|
+| ArduinoJson |6.21.5 local|MIT|Network probe, inactive baseline|
+| ArduinoHttpClient |0.5.0 local|Apache-2.0|Chosen to satisfy SDK constraint instead of reference0.6.1|
+| DHT20 |0.2.2 local|MIT|Peripheral probe, no sensor initialization|
+| TBPubSubClient |2.9.3 local|MIT|Single PubSubClient.h provider; replaces reference2.8|
+| ThingsBoard |0.12.2 upstream local|MIT|Optional SDK; no production CoreIOT contract implied|
+| ElegantOTA |3.1.7 local|AGPL-3.0|Sync/async probes; no OTA service|
+| Adafruit NeoPixel |1.15.1 registry|LGPL-3.0|Optional peripheral probe, no LED initialization|
+| ESPAsyncWebServer + AsyncTCP |3.7.3 +3.3.7 registry|LGPL-3.0|Only async probe|
+| TensorFlowLite_ESP32 |1.0.0 registry|Apache-2.0|Candidate only: header probe compiled, full build/link fails on Windows CreateProcess; not ready for integration|
+| LCD |Not imported|License missing|BLOCKED; exact upstream found without redistribution grant|
+
+WiFi, WebServer, Update, Wire và FreeRTOS dùng framework hiện có; không tải bản trùng. Các exact registry pins ở `library_deps.ini` chỉ active trong matching env. Vendored SDK/ElegantOTA dependency metadata được chỉnh để tránh obsolete registry coordinates, duplicate providers và transitive latest installs; source library không sửa. Không thêm knolleary PubSubClient/ArduinoJson registry song song với bản local.
+
+Default `pio run -d firmware/yolo_uno` chỉ build `yolo_uno`. Các probes chỉ compile/link; **không upload**:
+
+```powershell
+pio run -d firmware/yolo_uno -e yolo_uno -t clean
+pio run -d firmware/yolo_uno -e yolo_uno -j 2
+pio run -d firmware/yolo_uno -e compat_network -e compat_peripherals -e compat_ota_sync -e compat_ota_async -j 2
+pio run -d firmware/yolo_uno -e compat_tinyml -j 1
+```
+
+`src_dir=.` cùng source filter chọn đúng một entry point (src/main.cpp hoặc test group), không chạy probe trong firmware mặc định. `compat_network` dùng deep dependency discovery cho SDK conditional framework includes. Probes giữ API references bằng volatile false guard, không kết nối network/đọc sensor/bật OTA/inference. Baseline, network, peripherals và OTA sync/async đã compile/link PASS. TFLite1.0.0 resolve được và header probe object có, nhưng full library build/link chưa PASS (Windows gcc CreateProcess ở C sources); không gọi là compatible/runtime-ready. Header/link PASS không runtime/hardware PASS. LCD và TFLite limitations không được che bằng library source filters hoặc tắt warnings; kết quả chi tiết ngoài repo trong Phase02B docs.
+
+Khi thêm library: xác định task/nhu cầu, upstream/version/license/transitives, kiểm duplicate headers/providers, pin rõ ràng, compile/link probe phù hợp, rồi mới activate trong task implementation đã review. Không include tất cả libraries trong main. Giữ notices và review nghĩa vụ license khi dùng/phân phối; không tự nâng latest. P04 chốt production interface/schema/IDs/error/timeout trước integration.
 
 ## Coding conventions bắt buộc
 
@@ -147,22 +184,28 @@ Mỗi test phần cứng lặp ít nhất ba lần cho báo cáo. Đo độ tr�
 - Không nested ternary khó đọc, dead code, comment-out code cũ, design pattern thừa hoặc placeholder trả thành công giả.
 - Dùng dependency manager; kiểm tra compatibility, version, license và nguồn trước tái sử dụng. Không sửa third-party macro chỉ vì convention của nhóm.
 
-## Git collaboration
+## Git collaboration và review
 
 `main` là baseline ổn định. Tạo branch từ main mới nhất:
 
 ```powershell
-git switch main
-git pull --ff-only
-git switch -c feat/dat-<task-id>-<short-description>
+git status --short
+git fetch origin
+git switch -c feat/dat-<task-id>-<short-description> origin/main
 ```
 
-Đổi tên nhánh theo người thực hiện: `feat/khang-<task-id>-<short-description>`, `feat/viet-<task-id>-<short-description>` hoặc `fix/<short-description>`. Commit dùng `chore(setup): ...`, `feat(firmware): ...`, `feat(gateway): ...`, `feat(coreiot): ...`, `test(...): ...`, `fix(...): ...`; đưa task ID thực tế vào nội dung commit. Mỗi người dùng danh tính thật và commit thay đổi của mình. Không giả tác giả, backdate, force-push hoặc rewrite history chung. Review diff và build trước PR.
+Thay placeholders trước khi chạy; xác minh default/dependencies/base/account và working tree. Một task một branch riêng. Không sửa branch người khác hoặc kéo PR chưa review vào base âm thầm. Đổi tên nhánh theo người thực hiện: `feat/khang-<task-id>-<short-description>`, `feat/viet-<task-id>-<short-description>` hoặc `fix/<short-description>`. Commit dùng `chore(setup): ...`, `feat(firmware): ...`, `feat(gateway): ...`, `feat(coreiot): ...`, `test(...): ...`, `fix(...): ...`; đưa task ID thực tế vào nội dung commit. Mỗi người dùng danh tính thật và commit thay đổi của mình. Không giả tác giả, backdate, force-push hoặc rewrite history chung. Review diff/build/evidence/secrets trước PR; dùng danh tính thật. PR ghi owner/reviewer/task, objective, changed files/flow/interfaces, actual tests/evidence/limitations/AI usage và integration requirements. Không tự approve/merge, không tạo fake/empty commits. Khang: Thai-Khang-CE; Viết: nvviet05 (user confirmed). Team Contracts vẫn v0.1 Draft/Pending, không tự coi conventions hoặc library choices đã được ba người approve.
+
+## Testing, contracts và secrets
+
+Theo dõi task/owner/dependencies trên [team board](https://github.com/users/tonghuudat159-ship-it/projects/1). P01/P04 và production interfaces vẫn chờ xác nhận; C01 chưa Ready. Full contracts/evidence ở Development_Docs ngoài repo, cần kênh chia sẻ được nhóm chấp thuận; không giả định đồng đội truy cập được đường dẫn máy Đạt.
+
+Chọn build/unit/module/contract/integration/hardware test phù hợp task. Record có expected/actual/status/evidence/limitations; phân biệt mock/real và compile/runtime/hardware. Evidence/results/AI records nằm ngoài repo; không commit log/ảnh/report/ZIP. Done cần acceptance/tests/evidence/review thật và owner giải thích được; build/import PASS không task/rubric Done. Contract changes cần producer/consumer review và versioning theo P04; không tự nâng draft thành approved.
 
 ## Local configuration và secrets
 
-Chưa cần runtime configuration nên Phase 00 không định nghĩa schema hay keys giả. Khi triển khai, chỉ commit template `.env.example` hoặc `secrets.example.json` với giá trị trống/placeholder; cấu hình thật dùng `.env`, `*.local.*` hoặc `secrets.*` đã ignore. Không đưa credentials vào build flags, Serial, export JSON, Git history, screenshot hay video. Xem `git diff --cached` và `git ls-files` trước commit; `.gitignore` không bảo vệ file đã tracked. Rà soát exports trong `coreiot/` trước thêm vào Git.
+Gateway dùng mẫu `gateway/config.example.toml` với giá trị trống cho credentials. Khi triển khai, chỉ commit mẫu cấu hình đã loại bỏ credentials; cấu hình thật dùng `.env`, `*.local.*` hoặc `secrets.*` đã ignore. Không đưa credentials vào build flags, Serial, export JSON, Git history, screenshot hay video. Xem `git diff --cached` và `git ls-files` trước commit; `.gitignore` không bảo vệ file đã tracked. Rà soát exports trong `coreiot/` trước thêm vào Git.
 
 ## Phạm vi kiểm thử
 
-Test Gateway chạy local HTTP thật và mô phỏng nguồn đo hoặc MQTT để kiểm tra luồng xử lý. Các mục nghiệm thu phần cứng và CoreIOT cần chạy với firmware YoloUNO, điện thoại phyphox và tenant thật. Firmware trên nhánh này vẫn là chương trình Serial của baseline.
+Firmware mặc định dùng Serial baseline. Các kết quả compile/link và giới hạn phần cứng nằm trong phần compatibility builds từ PR #53. Test Gateway dùng HTTP local và mô phỏng MQTT, nguồn đo và trình duyệt để kiểm tra luồng xử lý. Nghiệm thu phần cứng và CoreIOT cần firmware YoloUNO, điện thoại phyphox và tenant thật.
