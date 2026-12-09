@@ -85,19 +85,30 @@ class GatewayState:
                 self._outbox.append((self._next_sample_id, device, sample))
             return timestamp
 
-    def telemetry_batch(self):
+    def _is_fresh(self, entry, now):
+        return entry is not None and now - entry[0] < self.offline_timeout
+
+    def online_devices(self):
+        with self._lock:
+            now = self.clock()
+            return {device for device, entry in self._samples.items() if self._is_fresh(entry, now)}
+
+    def telemetry_batch(self, devices):
         with self._lock:
             batch = {}
-            last_id = None
-            for sample_id, device, sample in islice(self._outbox, 25):
+            sample_ids = set()
+            eligible = (entry for entry in self._outbox if entry[1] in devices)
+            for sample_id, device, sample in islice(eligible, 25):
                 batch.setdefault(device, []).append(sample)
-                last_id = sample_id
-            return last_id, batch
+                sample_ids.add(sample_id)
+            return sample_ids, batch
 
-    def confirm_telemetry(self, last_id):
+    def confirm_telemetry(self, sample_ids):
         with self._lock:
-            while self._outbox and self._outbox[0][0] <= last_id:
-                self._outbox.popleft()
+            self._outbox = deque(
+                (entry for entry in self._outbox if entry[0] not in sample_ids),
+                maxlen=self._outbox.maxlen,
+            )
 
     def set_cloud_status(self, status):
         with self._lock:
@@ -178,7 +189,7 @@ class GatewayState:
                     continue
                 entry = self._samples.get(device)
                 devices[device] = {
-                    "online": bool(entry and now - entry[0] < self.offline_timeout),
+                    "online": self._is_fresh(entry, now),
                     "sample": entry[1] if entry else None,
                 }
             return {

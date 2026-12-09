@@ -8,7 +8,7 @@ from time import monotonic, sleep
 from types import SimpleNamespace
 
 from gateway.config import CoreIotSettings, PhoneSettings, load_settings
-from gateway.coreiot import CoreIotBridge
+from gateway.coreiot import CONNECT_TOPIC, DISCONNECT_TOPIC, TELEMETRY_TOPIC, CoreIotBridge
 from gateway.events import EventStore
 from gateway.http_api import GatewayServer
 from gateway.motion import CALIBRATION_WINDOWS, WINDOW_SAMPLES, MotionDetector
@@ -162,9 +162,9 @@ class GatewayTests(unittest.TestCase):
             state.acknowledge(command["id"], {"ok": True, "led_on": True})
 
     def test_coreiot_multi_device_telemetry_and_rpc_roundtrip(self):
-        mqtt = self.connect_bridge()
         self.state.record(PHONE, {"acc_x": 0.3})
         self.state.record(BOARD, {"light_raw": 500, "led_on": False})
+        mqtt = self.connect_bridge()
         batch = wait_for(lambda: next(
             (data for topic, data, qos in mqtt.records
              if topic == "v1/gateway/telemetry" and set(data) == set(DEVICES) and qos == 1), None))
@@ -192,6 +192,80 @@ class GatewayTests(unittest.TestCase):
             (data for topic, data, _ in mqtt.records if topic == "v1/gateway/rpc" and data["id"] == 32),
             None), timeout=3)
         self.assertEqual(expired["data"], {"success": False, "error": "device_timeout"})
+
+    def test_coreiot_synchronizes_presence_on_the_same_mqtt_connection(self):
+        clock = SimpleNamespace(now=0.0)
+        self.state.clock = lambda: clock.now
+        mqtt = self.connect_bridge()
+
+        def presence():
+            return [(topic, data["device"]) for topic, data, _ in mqtt.records
+                    if topic in (CONNECT_TOPIC, DISCONNECT_TOPIC)]
+
+        self.assertEqual(presence(), [])
+        self.state.record(BOARD, {"light_raw": 500})
+        wait_for(lambda: presence() == [(CONNECT_TOPIC, BOARD)])
+        self.assertTrue(self.state.snapshot()["devices"][BOARD]["online"])
+
+        clock.now = self.state.offline_timeout
+        self.assertFalse(self.state.snapshot()["devices"][BOARD]["online"])
+        wait_for(lambda: presence() == [(CONNECT_TOPIC, BOARD), (DISCONNECT_TOPIC, BOARD)])
+        self.state.record(BOARD, {"light_raw": 400})
+        wait_for(lambda: presence() == [
+            (CONNECT_TOPIC, BOARD), (DISCONNECT_TOPIC, BOARD), (CONNECT_TOPIC, BOARD),
+        ])
+        self.assertTrue(mqtt.connected.is_set())
+
+        self.doCleanups()
+        self.assertEqual(presence(), [
+            (CONNECT_TOPIC, BOARD), (DISCONNECT_TOPIC, BOARD),
+            (CONNECT_TOPIC, BOARD), (DISCONNECT_TOPIC, BOARD),
+        ])
+
+    def test_coreiot_keeps_stale_samples_queued_without_blocking_a_live_node(self):
+        clock = SimpleNamespace(now=0.0)
+        self.state.clock = lambda: clock.now
+        original_timestamp = self.state.record(BOARD, {"light_raw": 500})
+        clock.now = self.state.offline_timeout
+        self.state.record(PHONE, {"acc_x": 0.3})
+        mqtt = self.connect_bridge()
+
+        def telemetry():
+            return [data for topic, data, _ in mqtt.records if topic == TELEMETRY_TOPIC]
+
+        first = wait_for(lambda: next(iter(telemetry()), None))
+        self.assertEqual(set(first), {PHONE})
+        self.assertEqual([data["device"] for topic, data, _ in mqtt.records
+                          if topic == CONNECT_TOPIC], [PHONE])
+        wait_for(lambda: self.state.snapshot()["queued_samples"] == 1)
+
+        self.state.record(BOARD, {"light_raw": 400})
+        recovered = wait_for(lambda: next((batch[BOARD] for batch in telemetry()
+                                           if BOARD in batch), None))
+        self.assertEqual([sample["values"]["light_raw"] for sample in recovered], [500, 400])
+        self.assertEqual(recovered[0]["ts"], original_timestamp)
+        wait_for(lambda: self.state.snapshot()["queued_samples"] == 0)
+
+    def test_coreiot_reconciles_announcements_after_mqtt_reconnect(self):
+        clock = SimpleNamespace(now=0.0)
+        self.state.clock = lambda: clock.now
+        self.state.record(BOARD, {"light_raw": 500})
+        self.state.record(PHONE, {"acc_x": 0.3})
+        mqtt = self.connect_bridge()
+
+        def presence():
+            return [(topic, data["device"]) for topic, data, _ in mqtt.records
+                    if topic in (CONNECT_TOPIC, DISCONNECT_TOPIC)]
+
+        self.assertEqual(presence(), [(CONNECT_TOPIC, BOARD), (CONNECT_TOPIC, PHONE)])
+        mqtt.disconnect()
+        clock.now = self.state.offline_timeout
+        self.state.record(PHONE, {"acc_x": 0.4})
+        mqtt.loop_start()
+        wait_for(lambda: presence() == [
+            (CONNECT_TOPIC, BOARD), (CONNECT_TOPIC, PHONE),
+            (DISCONNECT_TOPIC, BOARD), (CONNECT_TOPIC, PHONE),
+        ])
 
     def test_detector_uploads_and_persists_motion_transitions(self):
         mqtt = self.connect_bridge()

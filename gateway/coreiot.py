@@ -28,7 +28,7 @@ class CoreIotBridge:
         self._stop = Event()
         self._subscribed = Event()
         self._generation = 0
-        self._registered_generation = 0
+        self._announced_devices = {}
         self._requests = queue.Queue(maxsize=64)
         self._pending = {}
         self._thread = Thread(target=self._run, name="coreiot-bridge", daemon=True)
@@ -43,10 +43,10 @@ class CoreIotBridge:
         if self._thread.is_alive():
             self._thread.join(self.settings.publish_timeout + 1)
         try:
-            if (not self._thread.is_alive() and self._subscribed.is_set()
-                    and self._registered_generation == self._generation):
-                for device in self.devices:
-                    if not self._publish(DISCONNECT_TOPIC, {"device": device}):
+            if not self._thread.is_alive() and self._subscribed.is_set():
+                generation = self._generation
+                for device in self._announced_devices:
+                    if not self._publish(DISCONNECT_TOPIC, {"device": device}, generation):
                         break
         finally:
             self.client.disconnect()
@@ -85,31 +85,38 @@ class CoreIotBridge:
         except queue.Full:
             LOG.warning("CoreIOT RPC queue full")
 
-    def _publish(self, topic, payload):
-        if not self._subscribed.is_set():
+    def _is_current_session(self, generation):
+        return self._subscribed.is_set() and self._generation == generation
+
+    def _publish(self, topic, payload, generation):
+        if not self._is_current_session(generation):
             return False
         try:
             message = self.client.publish(topic, json.dumps(payload, allow_nan=False), qos=1)
             if message.rc != 0:
                 return False
             message.wait_for_publish(timeout=self.settings.publish_timeout)
-            return message.is_published()
+            return message.is_published() and self._is_current_session(generation)
         except (OSError, RuntimeError, ValueError):
             return False
 
-    def _register(self):
-        generation = self._generation
+    def _sync_presence(self, generation):
+        online = self.state.online_devices()
         for device, profile in self.devices.items():
-            if self._stop.is_set() or not self._publish(CONNECT_TOPIC, {
-                "device": device, "type": profile,
-            }):
+            if self._stop.is_set():
                 return False
-        if generation != self._generation or not self._subscribed.is_set():
-            return False
-        self._registered_generation = generation
-        self.state.set_cloud_status("online")
-        LOG.info("CoreIOT Gateway registered %s", ", ".join(self.devices))
-        return True
+            announced_generation = self._announced_devices.get(device)
+            if device in online and announced_generation != generation:
+                if not self._publish(CONNECT_TOPIC, {"device": device, "type": profile}, generation):
+                    return False
+                self._announced_devices[device] = generation
+                LOG.info("CoreIOT downstream device connected: %s", device)
+            if device not in online and announced_generation is not None:
+                if not self._publish(DISCONNECT_TOPIC, {"device": device}, generation):
+                    return False
+                del self._announced_devices[device]
+                LOG.info("CoreIOT downstream device disconnected: %s", device)
+        return self._is_current_session(generation)
 
     def _accept_requests(self):
         for _ in range(16):
@@ -143,7 +150,7 @@ class CoreIotBridge:
         except CommandError as error:
             self._pending[key] = (None, error.code, monotonic())
 
-    def _reply(self):
+    def _reply(self, generation):
         for key, (command_id, error, queued_at) in list(self._pending.items()):
             if self._stop.is_set():
                 return
@@ -161,7 +168,8 @@ class CoreIotBridge:
                 failure = error or (command["error"] if command else "command_unavailable")
                 response = {"success": False, "error": failure}
             device, rpc_id = key
-            if not self._publish(RPC_TOPIC, {"device": device, "id": rpc_id, "data": response}):
+            if not self._publish(RPC_TOPIC, {"device": device, "id": rpc_id, "data": response},
+                                 generation):
                 self.state.set_cloud_status("publish pending")
                 return
             del self._pending[key]
@@ -171,16 +179,21 @@ class CoreIotBridge:
         while not self._stop.wait(0.15):
             if not self._subscribed.is_set():
                 continue
-            if self._generation != self._registered_generation and not self._register():
-                self.state.set_cloud_status("registration pending")
+            generation = self._generation
+            if not self._sync_presence(generation):
+                if self._is_current_session(generation):
+                    self.state.set_cloud_status("presence pending")
                 self._stop.wait(0.8)
                 continue
+            self.state.set_cloud_status("online")
             self._accept_requests()
-            self._reply()
-            last_id, batch = self.state.telemetry_batch()
+            self._reply(generation)
+            eligible = {device for device in self.state.online_devices()
+                        if self._announced_devices.get(device) == generation}
+            sample_ids, batch = self.state.telemetry_batch(eligible)
             if batch and not self._stop.is_set():
-                if self._publish(TELEMETRY_TOPIC, batch):
-                    self.state.confirm_telemetry(last_id)
+                if self._publish(TELEMETRY_TOPIC, batch, generation):
+                    self.state.confirm_telemetry(sample_ids)
                     self.state.set_cloud_status("online")
                 else:
                     self.state.set_cloud_status("publish pending")
