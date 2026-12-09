@@ -2,7 +2,7 @@
 
 > Cập nhật kế hoạch: 2026-12-09. Đây là checklist triển khai, **chưa phải bằng chứng hoàn thành**. Làm lần lượt từ trên xuống; sau mỗi mục nhỏ, đưa diff, kết quả kiểm tra và bằng chứng thật để review rồi mới chuyển mục tiếp theo. Đánh dấu `[x]` chỉ khi điều kiện nghiệm thu của mục đó đã đạt.
 
-**Quyết định 2026-12-09:** Khang chuyển cảm biến chính từ ánh sáng sang **DHT20 (nhiệt độ/độ ẩm, I²C)**. Branch PR `feat/khang-dht20-app` dựa trên bản P04 mới nhất của Viết, chứa E01/E04/E05 và schema/UI Gateway DHT20, không mang code cảm biến ánh sáng cũ. Branch `feat/khang-e06-ota` sẽ bổ sung OTA sau branch này. Các branch `feat/khang-dht20-integration`, `feat/khang-e06-web-ota` và branch ánh sáng cũ chỉ giữ lịch sử; không dùng làm head PR mới. Chưa có board nên mọi kiểm thử phần cứng, T07/T08/T04/T14 vẫn chưa nghiệm thu.
+**Quyết định 2026-12-09:** Khang chuyển cảm biến chính từ ánh sáng sang **DHT20 (nhiệt độ/độ ẩm, I²C)**. Hai branch PR cần review là `feat/khang-dht20-app` (E01/E04/E05 và Gateway DHT20, dựa trên P04 mới của Viết) và `feat/khang-e06-ota` (OTA, dựa trên branch DHT20). Bảy branch triển khai cũ đã xóa vì được hai branch này thay thế; P02 và E02 giữ riêng để hoàn tất khi có thiết bị. Chưa có board nên mọi kiểm thử phần cứng, T07/T08/T04/T14 vẫn chưa nghiệm thu.
 
 **Việc tiếp theo theo thứ tự:** (1) Viết review contract DHT20 và merge branch `feat/khang-dht20-app` sau P04; (2) review/merge `feat/khang-e06-ota`; (3) xác minh chân I²C1/LED và flash khi nhận board, chạy P02/E01 thật; (4) chạy E04/E05/E06 board→PC và OTA v1→v2; (5) quay lại E02/E03 với phyphox và phone RPC; (6) tiếp tục TinyML trên branch riêng. Mỗi bước cần log/ảnh/video thật trước khi đánh dấu hoàn tất.
 
@@ -44,9 +44,7 @@
 
 ### 03. E01 — Driver DHT20 và LED (P0)
 
-**Trạng thái 2026-12-09: đã chuẩn bị E01 trên branch `feat/khang-e01-light-led`**: driver (`5bb50d4`), compile probe (`264a927`), hướng dẫn (`1e1d91e`), chương trình kiểm tra phần cứng cấu hình chân local (`add4879`), bổ sung datasheet và bước chạy (`b9ec348`). Build/link `e01_driver`, `e01_live` (chỉ với chân giả tạm trong file local, không upload) và baseline `yolo_uno` đều PASS. Khang xác nhận cảm biến [OhStem GL5528 analog](https://docs.ohstem.vn/en/latest/cam-bien/anh-sang.html), nguồn 3.3 V, SIG analog. Chưa có YoloUNO/LED nên phần nối dây, log và kiểm tra thật vẫn chờ. E02 đã có code trên branch riêng nhưng tạm dừng để ưu tiên E01.
-
-**Hướng hiện tại:** branch `feat/khang-dht20-sensor-migration`, commit `842288d`, thêm driver DHT20 có chân SDA/SCL cấu hình local, kiểm tra kết nối, chu kỳ đọc 5 giây, kiểm tra lỗi/range và chương trình `e01_dht20_live`. Build/link PASS với chân tạm chỉ để compile; chưa upload. Driver ánh sáng ở branch cũ đã được thay thế trong E04/E05 hiện tại.
+**Code hiện tại:** branch `feat/khang-dht20-app`, commit `ad45e4e`, thêm driver DHT20/LED, chân SDA/SCL cấu hình local, kiểm tra kết nối, chu kỳ đọc 5 giây, lỗi/range và chương trình `e01_dht20_live`. Build/link PASS với chân tạm chỉ để compile; chưa upload hoặc thử sensor/LED thật.
 
 - [ ] **03.1** Xác nhận chân I²C1/điện áp theo YoloUNO thật; nối DHT20 và LED an toàn, ghi sơ đồ dây và trạng thái LED mặc định.
 - [ ] **03.2** Dùng `e01_dht20_live` đọc °C/% RH qua I²C; ghi log trạng thái khi cảm biến sẵn sàng/mất kết nối, kiểm tra LED độc lập với mạng.
@@ -69,15 +67,7 @@
 
 ### 06. E04 — Web server chạy trên chính YoloUNO (T07, P0)
 
-**Trạng thái 2026-12-09: đã chuẩn bị phần code trên branch `feat/khang-e04-board-web`**, tách từ `feat/khang-e01-light-led` để tái sử dụng driver E01. Ba commit: `ac12ad7` (trang và API), `ad4a223` (cấu hình Wi-Fi/GPIO local và môi trường build), `9ed0c9b` (hướng dẫn). `e04_web` build/link PASS với config tạm chỉ dùng khi biên dịch; config đã xóa, chưa upload. `/`, `GET /api/status`, `POST /api/led` là API cục bộ của board, tách khỏi giao thức Gateway P04/E05. Chưa có board để xác minh trình duyệt, cảm biến và LED vật lý; chưa claim T07.
-
-Theo repo tham khảo Khang gửi, đã bổ sung retry Wi-Fi không chặn với backoff 10/20/40/60 giây (`7867151`) và ghi nguồn/phạm vi tái sử dụng (`441049f`). Repo tham khảo chỉ có HTTP client đi backend, không có web server ESP32 cho T07. Build `e04_web` sau sửa PASS; vẫn chờ board để thử reconnect và web thật.
-
-Đã rà soát/làm đẹp UI E04 (`13a81d4`, tài liệu `79399dd`): dashboard responsive, trạng thái kết nối, số ADC/thang đo, LED và nút bật/tắt; render với API giả lập ở 1440/390/320 px và build `e04_web` PASS (flash 738337/3342336 bytes). Preview local ở `../outputs/e04_ui/dashboard-preview.html` dùng dữ liệu giả lập, không phải evidence phần cứng. Repo cũ không có dashboard ứng dụng để copy. Vẫn chờ board để kiểm tra tương tác thực tế.
-
-Theo yêu cầu mới, toàn bộ chữ hiển thị, lỗi và nhãn đọc màn hình của web E04 đã đổi sang tiếng Anh (`07c218c`), `lang=en`. Render desktop/mobile với API giả lập và build `e04_web` PASS. Preview mới: `../outputs/e04_ui/desktop-en.png`, `../outputs/e04_ui/mobile-en.png`.
-
-**Hướng DHT20:** commit `698e683` trên `feat/khang-dht20-sensor-migration` đổi dashboard và `GET /api/status` sang `temperature_c`, `humidity_pct`, trạng thái sensor và LED; `e04_web` build/link PASS. UI vẫn tiếng Anh; đã xem preview desktop/mobile với dữ liệu giả lập tại `../outputs/dht20_ui/`. Cần board để xác minh cảm biến và web thật.
+**Code hiện tại:** commit `5d760de` trên `feat/khang-dht20-app` phục vụ `/`, `GET /api/status`, `POST /api/led` từ chính YoloUNO; dashboard responsive bằng tiếng Anh hiển thị °C/% RH và LED. Wi-Fi retry có backoff 10/20/40/60 giây. `e04_web` build/link PASS với config tạm đã xóa; preview `../outputs/dht20_ui/` dùng dữ liệu giả lập. Cần board để xác minh web, sensor và LED thật trước khi claim T07.
 
 - [ ] **06.1** Chọn API/web server theo contract, thêm Wi-Fi cấu hình bằng file mẫu không chứa secret; build một trang HTML tối giản từ board IP.
 - [ ] **06.2** Trang hiển thị °C/% RH thật và trạng thái LED; nút điều khiển làm LED vật lý đổi trạng thái. Tách handler, sensor và actuator; tránh logic lớn trong `main.cpp`.
@@ -86,9 +76,7 @@ Theo yêu cầu mới, toàn bộ chữ hiển thị, lỗi và nhãn đọc mà
 
 ### 07. E05 — YoloUNO kết nối HTTP với PC Gateway (T08 integration, P0)
 
-**Trạng thái 2026-12-09: đã chuẩn bị code trên branch `feat/khang-e05-gateway-http`**, tách từ E04 và kế thừa driver E01/UI tiếng Anh. Commit `114503e` thêm HTTP client board→PC, `65b3a85` thêm env `e05_gateway` và config mẫu, `b84b9a1` xử lý web cục bộ đổi LED trước ACK, `efec954` hướng dẫn. Client gửi telemetry mỗi 2 giây, poll mỗi 0,5 giây, ACK retry sau 1 giây; dùng bearer token, timeout 1 giây và cùng đối tượng LED với web. `e05_gateway` build/link PASS (flash 788593/3342336 bytes). Bảy test Gateway P04 của Viết PASS trên snapshot branch `36d4b72`; đây là xác nhận contract phía PC, chưa phải phép thử firmware. Chưa có board để kiểm tra round trip, LED vật lý hoặc cloud RPC; chưa claim T08.
-
-**Hướng DHT20:** firmware commit `698e683` gửi `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}` và bỏ qua mẫu sensor không hợp lệ; `e05_gateway` build/link PASS. Gateway branch `feat/khang-dht20-gateway-schema` gồm `8ecfbbe` (API/test), `5a2a16c` (UI tiếng Anh), `ef05358` (contract); 7/7 test PASS, preview UI tại `../outputs/dht20_gateway_ui/desktop-live.png` là dữ liệu giả lập. Đã ghép trong `feat/khang-dht20-integration`; cần thử board→PC thật.
+**Code hiện tại:** branch `feat/khang-dht20-app` gồm firmware commit `96f40c5` và Gateway commits `cd6c1a5`, `0f7b8a6`. Board gửi `temperature_c`/`humidity_pct`/`led_on` mỗi 2 giây, poll lệnh mỗi 0,5 giây, ACK retry sau 1 giây; dùng bearer token, timeout 1 giây và cùng đối tượng LED với web. Gateway P04 mới nhận schema DHT20 và giữ các sửa lỗi mới của Viết; 10/10 test Python và 3/3 test dashboard PASS. `e05_gateway` build/link PASS. Chưa có board để kiểm tra round trip, LED vật lý hoặc cloud RPC; chưa claim T08.
 
 - [ ] **07.1** Theo P04 đã chọn, board `POST /api/v1/devices/{board-id}/telemetry` lên PC, `GET /api/v1/devices/{board-id}/commands/next` và `POST /api/v1/devices/{board-id}/commands/{id}/ack`. Dùng bearer token, JSON có `temperature_c`/`humidity_pct`/`led_on`, timeout và lỗi rõ ràng; giữ cùng một trạng thái LED cho web cục bộ và lệnh Gateway. Tích hợp branch firmware và Gateway trước khi review contract chung.
 - [ ] **07.2** Từ board thật gửi sensor lên PC qua Wi-Fi, nhận lệnh `setLed` rồi ACK sau khi LED vật lý đổi trạng thái; thử lặp cùng command ID không đảo LED. Viết tích hợp G01/G03 và phone là node riêng.
