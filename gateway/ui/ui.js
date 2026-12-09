@@ -12,7 +12,11 @@ let isSubmitting = false;
 async function request(path, options) {
     const response = await fetch(path, {cache: "no-store", ...options});
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    if (!response.ok) {
+        const error = new Error(data.error || `HTTP ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 
@@ -74,7 +78,25 @@ function renderCommand(command) {
     }
 }
 
-function renderState(state) {
+async function refreshPendingCommand(commands) {
+    const pending = selectedCommand;
+    if (pending?.status !== "pending") return null;
+
+    let current = commands.find((command) => command.id === pending.id);
+    if (!current) {
+        try {
+            current = await request(`/api/local/commands/${encodeURIComponent(pending.id)}`);
+        } catch (error) {
+            if (error.status !== 404) throw error;
+            current = {...pending, status: "unavailable", error: "command_no_longer_in_history"};
+        }
+    }
+    if (selectedCommand !== pending) return null;
+    selectedCommand = current;
+    return current;
+}
+
+function renderState(state, trackedCommand) {
     const board = state.devices[state.board_id];
     const phone = state.devices[state.phone_id];
     isBoardOnline = board?.online === true;
@@ -111,9 +133,7 @@ function renderState(state) {
     element("motion-threshold").textContent = motion.threshold == null
         ? "—" : `${motion.threshold.toFixed(3)} m/s²`;
 
-    const ownCommand = state.commands.find((command) => command.id === selectedCommand?.id);
-    if (ownCommand) selectedCommand = ownCommand;
-    const latest = selectedCommand?.status === "pending" ? selectedCommand : state.commands[0];
+    const latest = trackedCommand ?? state.commands[0];
     if (latest && !isSubmitting) renderCommand(latest);
     updateButtons();
 }
@@ -138,7 +158,8 @@ async function update() {
         const [state, events] = await Promise.all([
             request("/api/local/state"), request("/api/local/events"),
         ]);
-        renderState(state);
+        const trackedCommand = await refreshPendingCommand(state.commands);
+        renderState(state, trackedCommand);
         renderEvents(events.events);
     } catch {
         isBoardOnline = false;
