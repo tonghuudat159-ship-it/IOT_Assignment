@@ -236,3 +236,9 @@ The validator checks JSON structure, mappings, profile settings, safe paths and 
 
 Before/after exports, screenshots, test records, restore instructions and the handoff are stored outside Git at `Development_Docs/03_C01_CoreIOT_Devices_Templates/` in Dat's assignment workspace. This local path is not a shared evidence link; arrange an agreed sharing location for peer review. Git merge or revert does not apply or roll back cloud changes. Only the two new profiles were created; existing devices, dashboards, assets and P03 resources were preserved. This C01 section describes the current cloud preparation; the earlier baseline section describes Phase 00.
 
+
+### C01 DHT20 review update
+
+Dat accepted Khang's temperature/humidity direction. The manifest now records 	emperature_c (°C, -40..80), humidity_pct (% RH, 0..100), and boolean led_on, following eat/khang-dht20-app at 247d4f113e9995afe9677471ca7ced1d73067c31. Phone acceleration and identities/profiles remain unchanged. The two native profile exports are transport/settings profiles and do not enforce telemetry keys, so they need no invented cloud/schema modification.
+
+P04 PR #54 is now merged into main at 19d2a5c; it still validates the original light payload. Viết must review the proposed DHT20 Gateway/firmware schema before integration. User authorization is not peer approval. C01 PR #55 remains open, suitable template use and production registration remain unverified, and browser access currently prevents cloud reinspection. Older phase wording and the pinned original P04 commit describe the preparation baseline; this paragraph records the current revision.

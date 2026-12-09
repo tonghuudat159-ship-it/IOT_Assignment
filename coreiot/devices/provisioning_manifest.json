@@ -5,9 +5,16 @@
   "contract": {
     "pull_request": "https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54",
     "commit": "36d4b72a85b761183efdc3c3b0a956cbcf608748",
-    "version": "Gateway v1 proposal",
+    "version": "P04 original mapping plus proposed DHT20 revision",
     "approval": "provisional_user_authorization_2026-12-07",
-    "team_review": "pending"
+    "team_review": "pending",
+    "dht20_revision": {
+      "branch": "feat/khang-dht20-app",
+      "commit": "247d4f113e9995afe9677471ca7ced1d73067c31",
+      "user_direction": "adopt_DHT20_after_Khang_review",
+      "interface_review": "pending_nvviet05",
+      "main_compatibility": "main_19d2a5c_still_requires_light_raw"
+    }
   },
   "gateway": {
     "entity_name": null,
@@ -36,12 +43,20 @@
       "profile_file": "coreiot/device_profiles/iot261_board.json",
       "registration_status": "pending_gateway_registration",
       "telemetry": {
-        "light_raw": {
-          "type": "integer",
-          "unit": "ADC count",
+        "temperature_c": {
+          "type": "number",
+          "unit": "°C",
+          "range": [
+            -40,
+            80
+          ]
+        },
+        "humidity_pct": {
+          "type": "number",
+          "unit": "% RH",
           "range": [
             0,
-            4095
+            100
           ]
         },
         "led_on": {
@@ -93,6 +108,7 @@
     "This manifest is not a native CoreIOT export and must not be imported into CoreIOT.",
     "Profiles exist; downstream production devices and Gateway do not yet exist.",
     "No telemetry, authentication or physical RPC acceptance is claimed.",
-    "Git merge or revert does not apply or roll back cloud changes."
+    "Git merge or revert does not apply or roll back cloud changes.",
+    "DHT20 producer/Gateway schema requires Viet review; current main rejects DHT20-only payloads. No DHT20 deployment or hardware verification is claimed."
   ]
 }

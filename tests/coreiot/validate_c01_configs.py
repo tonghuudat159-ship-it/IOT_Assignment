@@ -61,6 +61,10 @@ def validate(root):
     require(contract.get("team_review") == "pending", "Do not imply team approval")
     require(contract.get("approval") == "provisional_user_authorization_2026-12-07",
             "Provisional authorization must remain explicit")
+    revision = contract.get("dht20_revision", {})
+    require(revision.get("commit") == "247d4f113e9995afe9677471ca7ced1d73067c31"
+            and revision.get("interface_review") == "pending_nvviet05",
+            "DHT20 proposal and pending interface review must be explicit")
     gateway = manifest.get("gateway", {})
     require(gateway.get("entity_name") is None and gateway.get("profile_name") is None,
             "Gateway naming is pending its owner")
@@ -85,6 +89,12 @@ def validate(root):
     paths = set()
     for device in devices:
         require(device.get("profile") == expected[device["name"]], "Wrong profile mapping")
+        if device["name"] == "desk-board":
+            require(device.get("telemetry") == {
+                "temperature_c": {"type": "number", "unit": "°C", "range": [-40, 80]},
+                "humidity_pct": {"type": "number", "unit": "% RH", "range": [0, 100]},
+                "led_on": {"type": "boolean", "unit": None}},
+                "Board telemetry must match the proposed DHT20 contract")
         require(device.get("registration_status") == "pending_gateway_registration",
                 "Actual device registration remains unverified")
         relative = Path(device.get("profile_file", ""))
