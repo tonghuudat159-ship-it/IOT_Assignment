@@ -5,7 +5,7 @@
   "mobileHide": false,
   "mobileOrder": null,
   "configuration": {
-    "description": "C02 DHT20 revision prepared from the previously exported dashboard. Edited configuration, not a new native export. Live tenant still has the previous light dashboard until UI deployment/re-export. Source: Khang DHT20 branch 247d4f113e9995afe9677471ca7ced1d73067c31; user authorized direction; Viết interface review and physical verification pending.",
+    "description": "DHT20 monitoring configuration. Production device registration, team interface review, live telemetry and physical RPC acceptance are pending.",
     "widgets": {
       "a010919e-1144-32e4-00d1-37ab94e401e4": {
         "typeFullFqn": "system.cards.value_card",
@@ -1823,7 +1823,7 @@
           "color": "rgba(0, 0, 0, 0.87)",
           "padding": "8px",
           "settings": {
-            "cardHtml": "<section class=\"overview\"><h2>IoT261 · DHT20 Monitoring &amp; Control</h2><p class=\"badge\">DHT20 REVISION · LIVE DEPLOYMENT AND INTEGRATION PENDING</p><p><strong>Board:</strong> temperature_c (°C), humidity_pct (% RH), led_on. DHT20 is one sensor with two measurements. Smartphone acceleration and LED requests are retained.</p><p><strong>Gateway and downstream health:</strong> Unknown until exact production targets and published status are verified. Empty cards mean no data, not zero.</p><p><strong>Dependencies:</strong> DHT20 Gateway/firmware branch awaits Viết review. Current main still requires light_raw. Phone Start/Stop methods remain missing.</p><p>No suitable solution template applied. No live DHT20 telemetry or physical RPC verified.</p></section>",
+            "cardHtml": "<section class=\"overview\"><h2>IoT261 · Monitoring &amp; Control</h2><p class=\"badge\">DHT20 CONFIGURATION · LIVE INTEGRATION PENDING</p><p><strong>PC Gateway:</strong> Unknown — production entity not configured.<br><strong>YoloUNO / Smartphone:</strong> Unknown — awaiting desk-board / desk-phone registration.</p><p>DHT20: temperature_c (°C) and humidity_pct (% RH). Empty cards mean no data, not zero. Last-update labels show telemetry age, not device reachability.</p><p><strong>LED:</strong> setLed binding is provisional; verify the exact target and physical ACK before use.<br><strong>Phone Start / Stop:</strong> unavailable in the current G03 proposal. Measurement state is unknown.</p><p>Profiles: IoT261 Board / IoT261 Phone. No suitable solution template applied. No live DHT20 telemetry or physical RPC verified.</p></section>",
             "cardCss": ".overview{box-sizing:border-box;padding:12px 18px;color:#263548;overflow:auto;height:100%;background:#f4f7fb;border-left:4px solid #1e4d75}.overview h2{margin:0 0 6px;font:600 20px/1.3 Roboto,Arial,sans-serif!important}.overview p{margin:5px 0;font:400 14px/1.4 Roboto,Arial,sans-serif!important}.overview strong{font-size:14px!important;font-weight:700}.overview .badge{font:700 11px/1.4 Roboto,Arial,sans-serif!important;color:#8a4b00;letter-spacing:.5px}"
           },
           "title": "HTML Card",

@@ -144,7 +144,7 @@ def main():
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         parser.exit(1, "C02 validation failed: invalid export, binding, layout or credential field.\n")
     print(f"PASS: {count} widgets, DHT20 bindings, RPC configuration and layout checked offline.")
-    print("DHT20 live deployment, real data, exact targets, physical RPC and restore remain unverified.")
+    print("This offline check does not establish cloud rendering, real data, exact targets, physical RPC or restore.")
 
 
 if __name__ == "__main__":
