@@ -209,3 +209,22 @@ Gateway dùng mẫu `gateway/config.example.toml` với giá trị trống cho c
 ## Phạm vi kiểm thử
 
 Firmware mặc định dùng Serial baseline. Các kết quả compile/link và giới hạn phần cứng nằm trong phần compatibility builds từ PR #53. Test Gateway dùng HTTP local và mô phỏng MQTT, nguồn đo và trình duyệt để kiểm tra luồng xử lý. Nghiệm thu phần cứng và CoreIOT cần firmware YoloUNO, điện thoại phyphox và tenant thật.
+
+## C03 DHT20 thresholds
+
+This RuleChain stores telemetry and checks each DHT20 reading independently. It uses these provisional demo thresholds.
+
+| Telemetry | Create or update | Severity | Clear |
+| --- | --- | --- | --- |
+| `temperature_c` | ≥ 35 °C | Major | Valid reading < 35 °C |
+| `humidity_pct` | ≥ 80 % RH | Minor | Valid reading < 80 % RH |
+
+Missing readings and values outside the sensor range leave the corresponding alarm unchanged. The filters check the values received by the RuleChain. For the isolated direct MQTT test, CoreIOT converted the numeric string `"25"` to the number `25` before evaluation. Keep numeric type validation at the Gateway. Thresholds are evaluated per message without hysteresis.
+
+The saved chain is available at [IoT261 DHT20 Thresholds](https://app.coreiot.io/ruleChains/fb9a9560-f58a-11f1-bf78-4164591af315). The JSON here is its native export. It is a non-root chain and is currently unassigned. When commissioning, confirm the exact Board profile and DHT20 Gateway mapping before routing that profile to the chain. Record the profile's previous rule-chain assignment so it can be restored. The current main Gateway still expects `light_raw`. The DHT20 revision is on Khang's branch at `247d4f1`. Notification configuration belongs to C04.
+
+Run `node --test tests/coreiot/test_c03_rulechain.js` from the repository root. It checks the exported graph, both thresholds, alarm types and severities, and missing or invalid inputs at the rule node.
+
+CoreIOT created the correct Major and Minor alarms when the isolated P03 device published synthetic readings at both boundaries. Repeated high values kept one active alarm per type. Out-of-range and missing inputs left both alarms active, and a separately submitted normal sample cleared both. The debug pane showed incoming telemetry and outgoing alarm creation. A fast replay left both alarms active until a later normal sample, so the test does not establish processing order for rapid updates. Use separate samples and observe each state before sending the next one. The temporary test profile route was restored, the root and restored profile exports match their backups, and no active test alarms remained.
+
+Production acceptance still needs readings from the physical DHT20 through the Gateway.
