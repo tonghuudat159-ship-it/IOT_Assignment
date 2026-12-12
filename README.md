@@ -144,7 +144,18 @@ C01 is **partial; peer review is pending**. On 7 December 2026, we created and r
 
 P04 connects downstream identities using `v1/gateway/connect`, with `device` set to the device name and `type` set to its profile name. Viết must configure the real Gateway, its access token, TLS connection and server-side registration checks in G02/G03. Avoid manually creating duplicate downstream devices. The Gateway token is the MQTT username and belongs only in ignored local configuration. Keep certificate verification enabled. These profile exports contain no credentials.
 
-The inspected Smart Home and Smart Office solution templates add unrelated devices, simulated data and control/schema assumptions that do not match P04. No solution template was installed. Template application, live authentication, telemetry, physical control and full T11 acceptance remain unverified. C02 readiness depends on resolving C01 and verifying G02/G03.
+The [CoreIOT catalog](https://app.coreiot.io/solutionTemplates) showed 18 solution templates on 12 December 2026. The closest options would provision a separate application with its own devices, data keys, and alarms.
+
+| Template | Why it does not fit C01 |
+| --- | --- |
+| Classroom air | Creates three room sensors and alarms for CO₂ and fine dust. Temperature and humidity are only part of its schema. |
+| Cold storage | Creates freezer and chiller devices and an energy meter. Its alarms use cold-room temperature ranges and door state. |
+| Weather station | Adds wind, rain, UV, and other weather measurements, plus simulated data. Its alarm rules include wind, heat, and UV. |
+| Smart home, Smart office, and Smart garden | Add separate demo devices, simulated data or controls for other equipment. Smart home uses shared-attribute controls, while the assignment uses `setLed` RPC. |
+
+ThingsBoard's [Temperature & Humidity sensors template](https://thingsboard.io/iot-hub/solution-templates/temperature-sensors/) is closer to the measurements, but it was absent from the CoreIOT catalog. The documented [IoT Hub install workflow](https://thingsboard.io/docs/iot-hub/user-guides/solution-templates/) uses the ThingsBoard IoT Hub catalog. I found no supported full-solution import path for that template in this CoreIOT tenant. It also provisions demo devices and a low-humidity alarm. The project needs to retain `desk-board`, `desk-phone`, `temperature_c`, `humidity_pct`, and the existing high-temperature and high-humidity behavior.
+
+C01 solution-template application remains open. The existing Board and Phone profile exports and the [C06 setup package](https://github.com/tonghuudat159-ship-it/IOT_Assignment/blob/feat/dat-c06-coreiot-package/README.md#c06-coreiot-setup-package) are available for setup. Production registration still depends on Viết's DHT20 Gateway integration.
 
 Validate the checked-in artifacts offline with Python 3.10 or later:
 
@@ -161,7 +172,7 @@ Before/after exports, screenshots, test records, restore instructions and the ha
 
 Dat accepted Khang's temperature/humidity direction. The manifest now records 	emperature_c (°C, -40..80), humidity_pct (% RH, 0..100), and boolean led_on, following eat/khang-dht20-app at 247d4f113e9995afe9677471ca7ced1d73067c31. Phone acceleration and identities/profiles remain unchanged. The two native profile exports are transport/settings profiles and do not enforce telemetry keys, so they need no invented cloud/schema modification.
 
-P04 PR #54 is now merged into main at 19d2a5c; it still validates the original light payload. Viết must review the proposed DHT20 Gateway/firmware schema before integration. User authorization is not peer approval. C01 PR #55 remains open, suitable template use and production registration remain unverified, and browser access currently prevents cloud reinspection. Older phase wording and the pinned original P04 commit describe the preparation baseline; this paragraph records the current revision.
+P04 PR #54 is now merged into main at 19d2a5c; it still validates the original light payload. Viết must review the proposed DHT20 Gateway/firmware schema before integration. User authorization is not peer approval. C01 PR #55 remains open. The catalog review above records the current template result. Older phase wording and the pinned original P04 commit describe the preparation baseline; this paragraph records the current revision.
 
 ## Demo và thu minh chứng
 
