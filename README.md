@@ -271,7 +271,7 @@ This package uses the DHT20 configuration from C01–C05. CoreIOT's Solution tem
 | [Board and Phone profiles](coreiot/device_profiles/) | Import the two native device-profile JSON files. |
 | [Provisioning manifest](coreiot/devices/provisioning_manifest.json) | Look up downstream device names, profiles, and telemetry keys. |
 | [DHT20 rule chain](coreiot/rule_chains/dht20_threshold_rulechain.json) | Import the native C03 rule chain. |
-| [Monitoring and control dashboard](coreiot/dashboards/monitoring_control_dashboard.json) | Import the native C02 dashboard. |
+| [Monitoring and control dashboard](coreiot/dashboards/monitoring_control_dashboard.json) | Import the C02 dashboard with Board and Phone device health cards. |
 | [DHT20 notification setup](coreiot/notifications/dht20_web_setup.json) | Recreate the C04 Web template and rule using the values in the file. Choose the recipient in the target tenant. |
 
 ### Set up a clean tenant

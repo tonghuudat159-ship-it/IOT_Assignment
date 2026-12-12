@@ -154,7 +154,7 @@
             "color": null
           }
         },
-        "row": 3,
+        "row": 5,
         "col": 0,
         "id": "a010919e-1144-32e4-00d1-37ab94e401e4"
       },
@@ -586,7 +586,7 @@
             "displayTypePrefix": true
           }
         },
-        "row": 7,
+        "row": 9,
         "col": 0,
         "id": "0630f85e-00bf-94eb-072f-dc0a8009f44d"
       },
@@ -1172,7 +1172,7 @@
             "displayTypePrefix": true
           }
         },
-        "row": 11,
+        "row": 13,
         "col": 0,
         "id": "b0afcc1f-521b-7f26-8205-e60ec1f124f7"
       },
@@ -1327,7 +1327,7 @@
             "color": null
           }
         },
-        "row": 5,
+        "row": 7,
         "col": 0,
         "id": "79dc8487-b61a-cf77-344e-af7bbdc63d5c"
       },
@@ -1482,7 +1482,7 @@
             "color": null
           }
         },
-        "row": 5,
+        "row": 7,
         "col": 4,
         "id": "94e246b6-faca-a6d4-53fb-358e612d40ca"
       },
@@ -1637,7 +1637,7 @@
             "color": null
           }
         },
-        "row": 5,
+        "row": 7,
         "col": 8,
         "id": "99ec8db2-efc6-382f-8e4b-0fa05426dfda"
       },
@@ -1792,7 +1792,7 @@
             "color": null
           }
         },
-        "row": 3,
+        "row": 5,
         "col": 8,
         "id": "5895972f-eaae-04ac-935d-9d8ded6b497d"
       },
@@ -1823,7 +1823,7 @@
           "color": "rgba(0, 0, 0, 0.87)",
           "padding": "8px",
           "settings": {
-            "cardHtml": "<section class=\"overview\"><h2>IoT261 · Monitoring &amp; Control</h2><p class=\"badge\">DHT20 CONFIGURATION · LIVE INTEGRATION PENDING</p><p><strong>PC Gateway:</strong> Unknown — production entity not configured.<br><strong>YoloUNO / Smartphone:</strong> Unknown — awaiting desk-board / desk-phone registration.</p><p>DHT20: temperature_c (°C) and humidity_pct (% RH). Empty cards mean no data, not zero. Last-update labels show telemetry age, not device reachability.</p><p><strong>LED:</strong> setLed binding is provisional; verify the exact target and physical ACK before use.<br><strong>Phone Start / Stop:</strong> unavailable in the current G03 proposal. Measurement state is unknown.</p><p>Profiles: IoT261 Board / IoT261 Phone. No suitable solution template applied. No live DHT20 telemetry or physical RPC verified.</p></section>",
+            "cardHtml": "<section class=\"overview\"><h2>IoT261 · Monitoring &amp; Control</h2><p class=\"badge\">DHT20 CONFIGURATION · LIVE INTEGRATION PENDING</p><p><strong>PC Gateway:</strong> Unknown — production entity not configured.<br><strong>Device health:</strong> See the two status cards. Unknown means CoreIOT has no status for that device.</p><p>DHT20: temperature_c (°C) and humidity_pct (% RH). Empty cards mean no data, not zero. Last-update labels show telemetry age, not device reachability.</p><p><strong>LED:</strong> setLed binding is provisional; verify the exact target and physical ACK before use.<br><strong>Phone Start / Stop:</strong> unavailable in the current G03 proposal. Measurement state is unknown.</p><p>Profiles: IoT261 Board / IoT261 Phone. No suitable solution template applied. No live DHT20 telemetry or physical RPC verified.</p></section>",
             "cardCss": ".overview{box-sizing:border-box;padding:12px 18px;color:#263548;overflow:auto;height:100%;background:#f4f7fb;border-left:4px solid #1e4d75}.overview h2{margin:0 0 6px;font:600 20px/1.3 Roboto,Arial,sans-serif!important}.overview p{margin:5px 0;font:400 14px/1.4 Roboto,Arial,sans-serif!important}.overview strong{font-size:14px!important;font-weight:700}.overview .badge{font:700 11px/1.4 Roboto,Arial,sans-serif!important;color:#8a4b00;letter-spacing:.5px}"
           },
           "title": "HTML Card",
@@ -1882,7 +1882,7 @@
           "pageSize": 1024,
           "noDataDisplayMessage": ""
         },
-        "row": 15,
+        "row": 17,
         "col": 3,
         "id": "510a094a-f967-b0b9-86ab-bd5544326aab"
       },
@@ -1935,7 +1935,7 @@
           "pageSize": 1024,
           "noDataDisplayMessage": ""
         },
-        "row": 15,
+        "row": 17,
         "col": 0,
         "id": "e0a72ee9-56f9-0667-5b7c-e847a2b17c3f"
       },
@@ -1976,7 +1976,7 @@
           "pageSize": 1024,
           "noDataDisplayMessage": ""
         },
-        "row": 15,
+        "row": 17,
         "col": 6,
         "id": "5522ab64-588a-1124-ed7e-b992fb07b1c8"
       },
@@ -2127,7 +2127,7 @@
             "color": null
           }
         },
-        "row": 3,
+        "row": 5,
         "col": 4,
         "id": "3c72f776-7872-4d50-91b0-aa29d95c8af8"
       },
@@ -2559,9 +2559,311 @@
             "displayTypePrefix": true
           }
         },
-        "row": 7,
+        "row": 9,
         "col": 6,
         "id": "48d4f159-588d-4639-8648-182ab7f01853"
+      },
+      "336f1f36-4847-5454-8937-8ee8e5181250": {
+        "typeFullFqn": "system.cards.value_card",
+        "type": "latest",
+        "sizeX": 6,
+        "sizeY": 2,
+        "config": {
+          "datasources": [
+            {
+              "type": "entity",
+              "name": "",
+              "entityAliasId": "2c5c43a7-373a-dfd5-ac7f-f9c409c7189a",
+              "dataKeys": [
+                {
+                  "name": "active",
+                  "type": "attribute",
+                  "label": "CoreIOT device state",
+                  "color": "#2196f3",
+                  "settings": {},
+                  "aggregationType": "NONE",
+                  "units": null,
+                  "decimals": null,
+                  "funcBody": null,
+                  "usePostProcessing": true,
+                  "postFuncBody": "if (value === true || value === \"true\") {\n    return \"Active\";\n}\nif (value === false || value === \"false\") {\n    return \"Inactive\";\n}\nreturn \"Unknown\";"
+                }
+              ],
+              "alarmFilterConfig": {
+                "statusList": [
+                  "ACTIVE"
+                ]
+              }
+            }
+          ],
+          "showTitle": true,
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "rgba(0, 0, 0, 0.87)",
+          "padding": "0px",
+          "settings": {
+            "labelPosition": "top",
+            "layout": "square",
+            "showLabel": true,
+            "labelFont": {
+              "family": "Roboto",
+              "size": 16,
+              "sizeUnit": "px",
+              "style": "normal",
+              "weight": "500"
+            },
+            "labelColor": {
+              "type": "constant",
+              "color": "rgba(0, 0, 0, 0.87)"
+            },
+            "showIcon": false,
+            "iconSize": 40,
+            "iconSizeUnit": "px",
+            "icon": "thermostat",
+            "iconColor": {
+              "type": "constant",
+              "color": "#5469FF"
+            },
+            "valueFont": {
+              "family": "Roboto",
+              "size": 32,
+              "sizeUnit": "px",
+              "style": "normal",
+              "weight": "500"
+            },
+            "valueColor": {
+              "type": "constant",
+              "color": "rgba(0, 0, 0, 0.87)"
+            },
+            "showDate": true,
+            "dateFormat": {
+              "format": null,
+              "lastUpdateAgo": true,
+              "custom": false
+            },
+            "dateFont": {
+              "family": "Roboto",
+              "size": 12,
+              "sizeUnit": "px",
+              "style": "normal",
+              "weight": "500"
+            },
+            "dateColor": {
+              "type": "constant",
+              "color": "rgba(0, 0, 0, 0.38)"
+            },
+            "background": {
+              "type": "color",
+              "color": "#fff",
+              "overlay": {
+                "enabled": false,
+                "color": "rgba(255,255,255,0.72)",
+                "blur": 3
+              }
+            },
+            "autoScale": true,
+            "padding": ""
+          },
+          "title": "YoloUNO • device health",
+          "dropShadow": true,
+          "enableFullscreen": false,
+          "titleStyle": {
+            "fontSize": "16px",
+            "fontWeight": 400
+          },
+          "units": "",
+          "decimals": 0,
+          "showLegend": false,
+          "widgetStyle": {},
+          "actions": {},
+          "configMode": "advanced",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "widgetCss": "",
+          "pageSize": 1024,
+          "noDataDisplayMessage": "Unknown — awaiting CoreIOT device status",
+          "showTitleIcon": false,
+          "titleTooltip": "",
+          "titleFont": {
+            "size": 12,
+            "sizeUnit": "px",
+            "family": null,
+            "weight": null,
+            "style": null,
+            "lineHeight": "1.6"
+          },
+          "titleIcon": "",
+          "iconColor": "rgba(0, 0, 0, 0.87)",
+          "iconSize": "14px",
+          "timewindowStyle": {
+            "showIcon": true,
+            "iconSize": "14px",
+            "icon": "query_builder",
+            "iconPosition": "left",
+            "font": {
+              "size": 12,
+              "sizeUnit": "px",
+              "family": null,
+              "weight": null,
+              "style": null,
+              "lineHeight": "1"
+            },
+            "color": null
+          }
+        },
+        "row": 3,
+        "col": 0,
+        "id": "336f1f36-4847-5454-8937-8ee8e5181250"
+      },
+      "698571e7-fc1f-5452-9626-3a5d32f6e815": {
+        "typeFullFqn": "system.cards.value_card",
+        "type": "latest",
+        "sizeX": 6,
+        "sizeY": 2,
+        "config": {
+          "datasources": [
+            {
+              "type": "entity",
+              "name": "",
+              "entityAliasId": "052ea712-314d-0799-fc43-fde92955eee9",
+              "dataKeys": [
+                {
+                  "name": "active",
+                  "type": "attribute",
+                  "label": "CoreIOT device state",
+                  "color": "#2196f3",
+                  "settings": {},
+                  "aggregationType": "NONE",
+                  "units": null,
+                  "decimals": null,
+                  "funcBody": null,
+                  "usePostProcessing": true,
+                  "postFuncBody": "if (value === true || value === \"true\") {\n    return \"Active\";\n}\nif (value === false || value === \"false\") {\n    return \"Inactive\";\n}\nreturn \"Unknown\";"
+                }
+              ],
+              "alarmFilterConfig": {
+                "statusList": [
+                  "ACTIVE"
+                ]
+              }
+            }
+          ],
+          "showTitle": true,
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "rgba(0, 0, 0, 0.87)",
+          "padding": "0px",
+          "settings": {
+            "labelPosition": "top",
+            "layout": "square",
+            "showLabel": true,
+            "labelFont": {
+              "family": "Roboto",
+              "size": 16,
+              "sizeUnit": "px",
+              "style": "normal",
+              "weight": "500"
+            },
+            "labelColor": {
+              "type": "constant",
+              "color": "rgba(0, 0, 0, 0.87)"
+            },
+            "showIcon": false,
+            "iconSize": 40,
+            "iconSizeUnit": "px",
+            "icon": "thermostat",
+            "iconColor": {
+              "type": "constant",
+              "color": "#5469FF"
+            },
+            "valueFont": {
+              "family": "Roboto",
+              "size": 32,
+              "sizeUnit": "px",
+              "style": "normal",
+              "weight": "500"
+            },
+            "valueColor": {
+              "type": "constant",
+              "color": "rgba(0, 0, 0, 0.87)"
+            },
+            "showDate": true,
+            "dateFormat": {
+              "format": null,
+              "lastUpdateAgo": true,
+              "custom": false
+            },
+            "dateFont": {
+              "family": "Roboto",
+              "size": 12,
+              "sizeUnit": "px",
+              "style": "normal",
+              "weight": "500"
+            },
+            "dateColor": {
+              "type": "constant",
+              "color": "rgba(0, 0, 0, 0.38)"
+            },
+            "background": {
+              "type": "color",
+              "color": "#fff",
+              "overlay": {
+                "enabled": false,
+                "color": "rgba(255,255,255,0.72)",
+                "blur": 3
+              }
+            },
+            "autoScale": true,
+            "padding": ""
+          },
+          "title": "Phone • device health",
+          "dropShadow": true,
+          "enableFullscreen": false,
+          "titleStyle": {
+            "fontSize": "16px",
+            "fontWeight": 400
+          },
+          "units": "",
+          "decimals": 0,
+          "showLegend": false,
+          "widgetStyle": {},
+          "actions": {},
+          "configMode": "advanced",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "widgetCss": "",
+          "pageSize": 1024,
+          "noDataDisplayMessage": "Unknown — awaiting CoreIOT device status",
+          "showTitleIcon": false,
+          "titleTooltip": "",
+          "titleFont": {
+            "size": 12,
+            "sizeUnit": "px",
+            "family": null,
+            "weight": null,
+            "style": null,
+            "lineHeight": "1.6"
+          },
+          "titleIcon": "",
+          "iconColor": "rgba(0, 0, 0, 0.87)",
+          "iconSize": "14px",
+          "timewindowStyle": {
+            "showIcon": true,
+            "iconSize": "14px",
+            "icon": "query_builder",
+            "iconPosition": "left",
+            "font": {
+              "size": 12,
+              "sizeUnit": "px",
+              "family": null,
+              "weight": null,
+              "style": null,
+              "lineHeight": "1"
+            },
+            "color": null
+          }
+        },
+        "row": 3,
+        "col": 6,
+        "id": "698571e7-fc1f-5452-9626-3a5d32f6e815"
       }
     },
     "states": {
@@ -2573,43 +2875,43 @@
             "widgets": {
               "a010919e-1144-32e4-00d1-37ab94e401e4": {
                 "col": 0,
-                "row": 3,
+                "row": 5,
                 "sizeX": 4,
                 "sizeY": 2
               },
               "0630f85e-00bf-94eb-072f-dc0a8009f44d": {
                 "col": 0,
-                "row": 7,
+                "row": 9,
                 "sizeX": 6,
                 "sizeY": 4
               },
               "b0afcc1f-521b-7f26-8205-e60ec1f124f7": {
                 "col": 0,
-                "row": 11,
+                "row": 13,
                 "sizeX": 12,
                 "sizeY": 4
               },
               "79dc8487-b61a-cf77-344e-af7bbdc63d5c": {
                 "col": 0,
-                "row": 5,
+                "row": 7,
                 "sizeX": 4,
                 "sizeY": 2
               },
               "94e246b6-faca-a6d4-53fb-358e612d40ca": {
                 "col": 4,
-                "row": 5,
+                "row": 7,
                 "sizeX": 4,
                 "sizeY": 2
               },
               "99ec8db2-efc6-382f-8e4b-0fa05426dfda": {
                 "col": 8,
-                "row": 5,
+                "row": 7,
                 "sizeX": 4,
                 "sizeY": 2
               },
               "5895972f-eaae-04ac-935d-9d8ded6b497d": {
                 "col": 8,
-                "row": 3,
+                "row": 5,
                 "sizeX": 4,
                 "sizeY": 2
               },
@@ -2621,33 +2923,45 @@
               },
               "510a094a-f967-b0b9-86ab-bd5544326aab": {
                 "col": 3,
-                "row": 15,
+                "row": 17,
                 "sizeX": 3,
                 "sizeY": 2
               },
               "e0a72ee9-56f9-0667-5b7c-e847a2b17c3f": {
                 "col": 0,
-                "row": 15,
+                "row": 17,
                 "sizeX": 3,
                 "sizeY": 2
               },
               "5522ab64-588a-1124-ed7e-b992fb07b1c8": {
                 "col": 6,
-                "row": 15,
+                "row": 17,
                 "sizeX": 6,
                 "sizeY": 3
               },
               "3c72f776-7872-4d50-91b0-aa29d95c8af8": {
                 "col": 4,
-                "row": 3,
+                "row": 5,
                 "sizeX": 4,
                 "sizeY": 2
               },
               "48d4f159-588d-4639-8648-182ab7f01853": {
                 "col": 6,
-                "row": 7,
+                "row": 9,
                 "sizeX": 6,
                 "sizeY": 4
+              },
+              "336f1f36-4847-5454-8937-8ee8e5181250": {
+                "col": 0,
+                "row": 3,
+                "sizeX": 6,
+                "sizeY": 2
+              },
+              "698571e7-fc1f-5452-9626-3a5d32f6e815": {
+                "col": 6,
+                "row": 3,
+                "sizeX": 6,
+                "sizeY": 2
               }
             },
             "gridSettings": {
