@@ -1,0 +1,114 @@
+{
+  "artifact_kind": "team_provisioning_manifest",
+  "task": "C01",
+  "status": "partial",
+  "contract": {
+    "pull_request": "https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54",
+    "commit": "36d4b72a85b761183efdc3c3b0a956cbcf608748",
+    "version": "P04 original mapping plus proposed DHT20 revision",
+    "approval": "provisional_user_authorization_2026-12-07",
+    "team_review": "pending",
+    "dht20_revision": {
+      "branch": "feat/khang-dht20-app",
+      "commit": "247d4f113e9995afe9677471ca7ced1d73067c31",
+      "user_direction": "adopt_DHT20_after_Khang_review",
+      "interface_review": "pending_nvviet05",
+      "main_compatibility": "main_19d2a5c_still_requires_light_raw"
+    }
+  },
+  "gateway": {
+    "entity_name": null,
+    "profile_name": null,
+    "owner": "nvviet05",
+    "status": "pending_owner_configuration",
+    "authentication": "gateway_access_token_as_mqtt_username",
+    "token": "",
+    "host": "app.coreiot.io",
+    "port": 8883,
+    "tls_certificate_verification": true
+  },
+  "registration": {
+    "mechanism": "CoreIOT MQTT Gateway API",
+    "topic": "v1/gateway/connect",
+    "qos": 1,
+    "device_field": "device",
+    "profile_field": "type",
+    "verification": "pending_G02_server_side_confirmation"
+  },
+  "devices": [
+    {
+      "name": "desk-board",
+      "component": "YoloUNO ESP32-S3",
+      "profile": "IoT261 Board",
+      "profile_file": "coreiot/device_profiles/iot261_board.json",
+      "registration_status": "pending_gateway_registration",
+      "telemetry": {
+        "temperature_c": {
+          "type": "number",
+          "unit": "°C",
+          "range": [
+            -40,
+            80
+          ]
+        },
+        "humidity_pct": {
+          "type": "number",
+          "unit": "% RH",
+          "range": [
+            0,
+            100
+          ]
+        },
+        "led_on": {
+          "type": "boolean",
+          "unit": null
+        }
+      },
+      "rpc_method": "setLed"
+    },
+    {
+      "name": "desk-phone",
+      "component": "Smartphone phyphox",
+      "profile": "IoT261 Phone",
+      "profile_file": "coreiot/device_profiles/iot261_phone.json",
+      "registration_status": "pending_gateway_registration",
+      "telemetry": {
+        "acc_x": {
+          "type": "number",
+          "unit": "m/s^2"
+        },
+        "acc_y": {
+          "type": "number",
+          "unit": "m/s^2"
+        },
+        "acc_z": {
+          "type": "number",
+          "unit": "m/s^2"
+        },
+        "phone_elapsed_s": {
+          "type": "number",
+          "unit": "s"
+        }
+      },
+      "rpc_method": null
+    }
+  ],
+  "timestamp": {
+    "source": "PC Gateway",
+    "format": "Unix milliseconds",
+    "payload_field": "ts",
+    "verification": "not_tested_in_C01"
+  },
+  "template": {
+    "name": null,
+    "status": "blocked_no_compatible_template_applied",
+    "reason": "Inspected solution templates introduce unrelated devices, simulated data and incompatible control/schema assumptions."
+  },
+  "limitations": [
+    "This manifest is not a native CoreIOT export and must not be imported into CoreIOT.",
+    "Profiles exist; downstream production devices and Gateway do not yet exist.",
+    "No telemetry, authentication or physical RPC acceptance is claimed.",
+    "Git merge or revert does not apply or roll back cloud changes.",
+    "DHT20 producer/Gateway schema requires Viet review; current main rejects DHT20-only payloads. No DHT20 deployment or hardware verification is claimed."
+  ]
+}
