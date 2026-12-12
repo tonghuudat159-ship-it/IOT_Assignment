@@ -62,8 +62,8 @@ def validate(data):
             "Expected last fifteen minutes")
     require(window["aggregation"]["type"] == "NONE", "Unexpected aggregation")
     widgets = config["widgets"]
-    require(len(widgets) == 13, "Expected thirteen DHT20 widgets")
-    latest, charts, commands, terminals, static = [], [], [], [], []
+    require(len(widgets) == 15, "Expected fifteen DHT20 and device-health widgets")
+    latest, charts, commands, terminals, static, health = [], [], [], [], [], []
     expected_keys = {"temperature_c": ("YoloUNO", "°C"), "humidity_pct": ("YoloUNO", "% RH"), "led_on": ("YoloUNO", ""),
                      "acc_x": ("Smartphone", "m/s²"), "acc_y": ("Smartphone", "m/s²"),
                      "acc_z": ("Smartphone", "m/s²")}
@@ -77,6 +77,17 @@ def validate(data):
             require(len(sources) == 1 and sources[0]["type"] == "entity",
                     "Live widgets must use entity data, not generated values")
             keys = sources[0]["dataKeys"]
+            if kind == "latest" and len(keys) == 1 and keys[0]["type"] == "attribute":
+                key = keys[0]
+                require(widget["typeFullFqn"] == "system.cards.value_card"
+                        and key["name"] == "active" and not key.get("funcBody")
+                        and key.get("usePostProcessing") is True and key.get("postFuncBody"),
+                        "Health card must display the CoreIOT device-state attribute")
+                require(c.get("noDataDisplayMessage", "").startswith("Unknown")
+                        and c["settings"]["showDate"] is True,
+                        "Missing status must display Unknown with a last-update field")
+                health.append(sources[0]["entityAliasId"])
+                continue
             for key in keys:
                 require(key["type"] == "timeseries" and key["name"] in expected_keys,
                         "Unexpected telemetry key")
@@ -123,6 +134,7 @@ def validate(data):
             static.append(identifier)
         else:
             raise ValueError("Unexpected widget type")
+    require(sorted(health) == sorted(by_name.values()), "Health cards must cover both devices")
     require(sorted(latest) == sorted(expected_keys), "Latest-value coverage differs")
     require(sorted(charts) == [("acc_x", "acc_y", "acc_z"), ("humidity_pct",), ("temperature_c",)],
             "Keep temperature, humidity and acceleration histories separate")
@@ -143,7 +155,7 @@ def main():
         count = validate(data)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         parser.exit(1, "C02 validation failed: invalid export, binding, layout or credential field.\n")
-    print(f"PASS: {count} widgets, DHT20 bindings, RPC configuration and layout checked offline.")
+    print(f"PASS: {count} widgets, DHT20 bindings, device health, RPC configuration and layout checked offline.")
     print("This offline check does not establish cloud rendering, real data, exact targets, physical RPC or restore.")
 
 
