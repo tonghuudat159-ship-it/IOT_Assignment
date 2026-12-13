@@ -87,6 +87,10 @@ function renderState(state, trackedCommand) {
         ? sample.values.humidity_pct.toFixed(1) : "—";
     element("board-sample-time").textContent = sample
         ? `Last sample received ${dateFormat.format(sample.ts)}` : "Waiting for a sensor sample.";
+    const score = sample?.values.anomaly_score;
+    element("tinyml-result").textContent = isBoardOnline && Number.isFinite(score)
+        ? `TinyML · ${score >= 0.5 ? "Anomaly" : "Normal"} · score ${score.toFixed(4)} · ${sample.values.inference_us} µs`
+        : "TinyML unavailable";
     const led = sample?.values.led_on;
     element("led-state").classList.toggle("lit", led === true);
     element("led-state").querySelector("strong").textContent = led === undefined ? "Unknown"
