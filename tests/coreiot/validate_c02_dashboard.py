@@ -62,9 +62,11 @@ def validate(data):
             "Expected last fifteen minutes")
     require(window["aggregation"]["type"] == "NONE", "Unexpected aggregation")
     widgets = config["widgets"]
-    require(len(widgets) == 15, "Expected fifteen DHT20 and device-health widgets")
+    require(len(widgets) == 21, "Expected 21 demo widgets")
     latest, charts, commands, terminals, static, health = [], [], [], [], [], []
     expected_keys = {"temperature_c": ("YoloUNO", "°C"), "humidity_pct": ("YoloUNO", "% RH"), "led_on": ("YoloUNO", ""),
+                     "measuring": ("Smartphone", ""), "anomaly_score": ("YoloUNO", ""),
+                     "inference_us": ("YoloUNO", "µs"),
                      "acc_x": ("Smartphone", "m/s²"), "acc_y": ("Smartphone", "m/s²"),
                      "acc_z": ("Smartphone", "m/s²")}
     for identifier, widget in widgets.items():
@@ -105,23 +107,29 @@ def validate(data):
                 require(c.get("useDashboardTimewindow") is True, "Chart overrides default window")
                 charts.append(tuple(sorted(key["name"] for key in keys)))
         elif kind == "rpc":
-            require(c["targetDevice"] == {"type": "entity", "entityAliasId": by_name["YoloUNO"]},
-                    "RPC target must be Board only")
+            target = c["targetDevice"]
+            alias = target.get("entityAliasId")
+            require(target == {"type": "entity", "entityAliasId": alias}
+                    and alias in by_name.values(), "Unrecognized RPC target")
             settings = c["settings"]
             require(settings["requestTimeout"] == 10000 and not settings["requestPersistent"],
                     "Unexpected RPC timeout or persistence")
             if widget["typeFullFqn"] == "system.control_widgets.rpcbutton":
-                require(settings["methodName"] == "setLed"
+                method = "setLed" if alias == by_name["YoloUNO"] else "setMeasuring"
+                require(settings["methodName"] == method
                         and settings["oneWayElseTwoWay"] is False and settings["showError"] is True,
-                        "LED requires two-way RPC and error display")
+                        "Check target, two-way RPC and error display")
                 params = json.loads(settings["methodParams"])
-                require(set(params) == {"enabled"} and type(params["enabled"]) is bool,
-                        "LED parameters must be explicit boolean state")
-                commands.append(params["enabled"])
+                if method == "setLed":
+                    require(isinstance(params, dict) and set(params) == {"enabled"},
+                            "LED requires an enabled field")
+                    params = params["enabled"]
+                require(type(params) is bool, "RPC requires a boolean state")
+                commands.append((method, params))
             else:
                 require(widget["typeFullFqn"] == "system.control_widgets.rpc_debug_terminal",
                         "Unexpected control widget")
-                terminals.append(identifier)
+                terminals.append(alias)
         elif kind == "static":
             require(widget["typeFullFqn"] == "system.cards.html_card", "Unexpected static widget")
             html = c["settings"]["cardHtml"]
@@ -138,7 +146,10 @@ def validate(data):
     require(sorted(latest) == sorted(expected_keys), "Latest-value coverage differs")
     require(sorted(charts) == [("acc_x", "acc_y", "acc_z"), ("humidity_pct",), ("temperature_c",)],
             "Keep temperature, humidity and acceleration histories separate")
-    require(sorted(commands) == [False, True] and len(terminals) == 1 and len(static) == 1,
+    expected_controls = [(method, flag) for method in ("setLed", "setMeasuring")
+                         for flag in (False, True)]
+    require(sorted(commands) == expected_controls and sorted(terminals) == sorted(by_name.values())
+            and len(static) == 1,
             "Unexpected command, diagnostic or overview coverage")
     require(data.get("resources") == [], "Review embedded dependencies before importing")
     validate_layout(widgets, config["states"]["default"]["layouts"]["main"])

@@ -1,12 +1,75 @@
 # IoT Assignment — HK261
 
+## Full demo on YoloUNO
+
+Use `feat/dat-full-flow-freertos-tinyml` and the **demo_freertos** environment. The default environment runs only the Serial check. Use the shared CoreIOT tenant for this demo. A07 runs separately.
+
+### Setup on Windows
+
+Use a private Wi-Fi network that allows the PC, phone and board to reach each other. In phyphox open **Acceleration (without g)**, enable remote access and disable timed runs. Keep the app open. Check for `acc_time`, `accX`, `accY` and `accZ` in the response from `/get?acc_time&accX&accY&accZ` during measurement.
+
+Run these commands from the repository root. They preserve existing local settings.
+
+```powershell
+$fw = "firmware/yolo_uno"
+$pio = "$HOME\.platformio\penv\Scripts\pio.exe"
+if (!(Test-Path $pio)) { $pio = "pio" }
+if (!(Test-Path gateway/.venv/Scripts/python.exe)) { py -3.12 -m venv gateway/.venv }
+$python = ".\gateway\.venv\Scripts\python.exe"
+& $python -m pip install -r gateway/requirements.txt
+& $python "$fw/prepare_model.py"
+if (!(Test-Path gateway/config.local.toml)) { Copy-Item gateway/config.example.toml gateway/config.local.toml }
+foreach ($part in "e04", "e05", "e06") {
+    $file = "$fw/include/${part}_config"
+    if (!(Test-Path "$file.local.h")) { Copy-Item "$file.example.h" "$file.local.h" }
+}
+```
+
+Fill in the ignored local files off camera.
+
+| File | Settings |
+| --- | --- |
+| `gateway/config.local.toml` | Bind to `0.0.0.0` on the demo LAN, port 8088. Set a random URL-safe `board.token` (16–128 characters) and the phone HTTP address in `phyphox.url`. Enable CoreIOT with host `app.coreiot.io`, TLS on, port 8883 and the token of the approved **Is gateway** entity. |
+| `e04_config.local.h` | Enter Wi-Fi, verified I²C pins, LED pin and LED polarity for the actual board. |
+| `e05_config.local.h` | Enter the PC LAN IP without a URL scheme, port 8088, `desk-board` and the matching board token. Keep the CoreIOT token on the PC. |
+| `e06_config.local.h` | Use an OTA login, a separate password of at least 16 characters and version `demo-v1`. |
+
+### Run and record
+
+```powershell
+& $pio run -d $fw -e demo_freertos
+& $pio device list
+# Check the board, port, pins and 8 MB partition layout before uploading.
+& $pio run -d $fw -e demo_freertos -t upload
+& $pio device monitor -b 115200
+# In another terminal at the repository root
+.\gateway\.venv\Scripts\python.exe -m gateway --config gateway/config.local.toml
+```
+
+1. Check Serial for the board IP, DHT20, TinyML arena and scores. Compare readings and inference time on the board page and [PC dashboard](http://127.0.0.1:8088/). Check the LED from both pages. If no data arrives, check sensor status, LAN address, inbound TCP 8088 on the private network and the shared board token.
+2. Start the phone and keep it still for calibration. Move it, then stop moving. Record the axes, motion transitions and event log. Stop and restart measurement from the PC.
+3. Verify that the Gateway registers both devices under the expected profiles. Back up current tenant assets. Import the [21-widget JSON](coreiot/dashboards/monitoring_control_dashboard.json) as a separate dashboard. Bind the YoloUNO and Smartphone aliases to the exact devices. Check the RPC targets before sending commands.
+4. Run `setLed true` and `setLed false` in the Board terminal, then `setMeasuring true` and `setMeasuring false` in the Phone terminal. Check each RPC reply, Gateway log, reported state and physical device. Check the four buttons separately.
+5. Verify the Board profile routes to C03 and check the C04 recipient. Follow [C05](#c05-dht20-integration-runbook) to record the two alarms, inbox messages and clearing. Preserve the phone route and tenant root.
+6. For OTA, change the version to `demo-v2` and rebuild **demo_freertos** without USB upload. On the board's `/ota` page select `firmware/yolo_uno/.pio/build/demo_freertos/firmware.bin`. Verify the new version after reboot and repeat the DHT20, inference, LED and Gateway checks. Keep a USB recovery build available.
+
+### TinyML and FreeRTOS
+
+Khang's [model and normalization constants](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/dht_anomaly_model.h) come from commit `0832320`. The assignment branches only had a library probe. The preparation script verifies the original header by SHA-256 and caches it locally. Later builds can reuse it offline. Training data and accuracy metrics are unavailable.
+
+The DHT20 task reads every five seconds. A one-sample FreeRTOS queue passes readings to the TinyML task. A second queue supplies the latest result to Arduino's loop task, which owns Wi-Fi, web, OTA, LED and Gateway traffic. Three int8 dense layers use per-channel weight scales and single rounding. A logistic score of at least 0.5 shows **Anomaly**. The C03 thresholds are independent.
+
+On startup the board checks two internal inputs against LiteRT results within one output step (1/256). Neither sample is published. A failed check disables inference and leaves raw reporting available. Look for errors on Serial. The Gateway forwards `anomaly_score` and `inference_us` together when available. E05 and E06 builds can still send the three required fields.
+
+## Original setup and component notes
+
 Baseline dùng chung cho bài tập lớn Internet of Things, HCMUT. Phase 02B chuẩn bị layout PlatformIO, optional libraries và compile/link probes; firmware mặc định vẫn chỉ Serial baseline. Không claim technology element, hardware hoặc production feature từ việc import thư viện. P03/P05 PR còn chờ review riêng.
 
 PC Gateway có đầu vào cho YoloUNO và phyphox, giao diện điều khiển tại PC, phát hiện chuyển động và kết nối CoreIOT qua MQTT Gateway API.
 
 ## Kiến trúc định hướng
 
-Một YoloUNO ESP32-S3 với cảm biến nhiệt độ/độ ẩm DHT20 qua I²C và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. Local ThingsBoard chỉ là bonus riêng, chưa triển khai. Không dùng ESP-NOW khi chưa có board thứ hai và quyết định của nhóm. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. GPIO và cấu hình tenant thật chờ nhóm xác nhận.
+Một YoloUNO ESP32-S3 với cảm biến nhiệt độ/độ ẩm DHT20 qua I²C và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. A07 runs separately. Không dùng ESP-NOW khi chưa có board thứ hai và quyết định của nhóm. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. GPIO và cấu hình tenant thật chờ nhóm xác nhận.
 
 ## Cấu trúc hiện có
 
@@ -125,10 +188,6 @@ pio run -d firmware/yolo_uno -e e06_web_ota
 
 Sau OTA, mở lại `/ota`, kiểm version v2, rồi kiểm `/`, DHT20, LED và Gateway. Lưu log Serial, ảnh version trước/sau, kích thước binary, partition table và video upload qua Wi-Fi cho A09/T14. Nếu bản mới không khởi động, khôi phục qua USB bằng firmware v1 đã lưu; nhánh này chưa cấu hình bootloader rollback tự động. Không claim T14 trước khi chạy v1 → v2 trên board thật.
 
-## TinyML DHT20: phạm vi tái sử dụng
-
-Repo cũ có [`src/dht_anomaly_model.h`](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/dht_anomaly_model.h) chứa model TFLite 3.568 byte và hằng số chuẩn hóa cho nhiệt độ/độ ẩm, cùng [`src/tinyml.cpp`](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/tinyml.cpp) gọi interpreter. Không thấy dataset, script huấn luyện hay metric trong repo ở commit đó; tài liệu cũ còn nhắc file `ce_tinyml_task.cpp` không có trong tree. Vì vậy model là nguồn tham khảo cho branch A02 riêng, chưa nhập vào E01/E04/E05/E06 và chưa claim đã chạy TinyML trên YoloUNO hoặc đạt T04/T05. Cần xác minh input 2 float, normalization, ops, tensor arena, build/link và inference với DHT20 thật, rồi bổ sung provenance/metric của model.
-
 ## Chạy PC Gateway
 
 Tại root repository:
@@ -136,7 +195,7 @@ Tại root repository:
 ```powershell
 py -3.12 -m venv gateway/.venv
 .\gateway\.venv\Scripts\python.exe -m pip install -r gateway/requirements.txt
-Copy-Item gateway/config.example.toml gateway/config.local.toml
+if (!(Test-Path gateway/config.local.toml)) { Copy-Item gateway/config.example.toml gateway/config.local.toml }
 .\gateway\.venv\Scripts\python.exe -c "from secrets import token_urlsafe; print(token_urlsafe(24))"
 ```
 
@@ -197,7 +256,7 @@ The [CoreIOT catalog](https://app.coreiot.io/solutionTemplates) showed 18 soluti
 
 ThingsBoard's [Temperature & Humidity sensors template](https://thingsboard.io/iot-hub/solution-templates/temperature-sensors/) is closer to the measurements, but it was absent from the CoreIOT catalog. The documented [IoT Hub install workflow](https://thingsboard.io/docs/iot-hub/user-guides/solution-templates/) uses the ThingsBoard IoT Hub catalog. I found no supported full-solution import path for that template in this CoreIOT tenant. It also provisions demo devices and a low-humidity alarm. The project needs to retain `desk-board`, `desk-phone`, `temperature_c`, `humidity_pct`, and the existing high-temperature and high-humidity behavior.
 
-C01 solution-template application remains open. The existing Board and Phone profile exports and the [C06 setup package](https://github.com/tonghuudat159-ship-it/IOT_Assignment/blob/feat/dat-c06-coreiot-package/README.md#c06-coreiot-setup-package) are available for setup. Production registration still depends on Viết's DHT20 Gateway integration.
+C01 solution-template application remains open. The existing Board and Phone profile exports and the [C06 setup package](https://github.com/tonghuudat159-ship-it/IOT_Assignment/blob/feat/dat-c06-coreiot-package/README.md#c06-coreiot-setup-package) are available for setup. Production registration still needs the team Gateway credentials and device checks.
 
 Validate the checked-in artifacts offline with Python 3.10 or later:
 
@@ -212,9 +271,7 @@ Before/after exports, screenshots, test records, restore instructions and the ha
 
 ### C01 DHT20 review update
 
-Dat accepted Khang's temperature/humidity direction. The manifest now records 	emperature_c (°C, -40..80), humidity_pct (% RH, 0..100), and boolean led_on, following eat/khang-dht20-app at 247d4f113e9995afe9677471ca7ced1d73067c31. Phone acceleration and identities/profiles remain unchanged. The two native profile exports are transport/settings profiles and do not enforce telemetry keys, so they need no invented cloud/schema modification.
-
-P04 PR #54 is now merged into main at 19d2a5c; it still validates the original light payload. Viết must review the proposed DHT20 Gateway/firmware schema before integration. User authorization is not peer approval. C01 PR #55 remains open. The catalog review above records the current template result. Older phase wording and the pinned original P04 commit describe the preparation baseline; this paragraph records the current revision.
+The branch includes the DHT20 Gateway adapter, optional TinyML fields and phone controls. Both device profiles are unchanged. Review and live registration remain pending.
 
 ## Demo và thu minh chứng
 
@@ -223,7 +280,7 @@ P04 PR #54 is now merged into main at 19d2a5c; it still validates the original l
 | E03 / G03 | Disable timed runs in phyphox. Use Start measurement and Stop measurement on the PC, then repeat through CoreIOT. A paused phone reports `measuring=false` and stays reachable for the next start. | Record the phone screen and Gateway log with the device and RPC ID. |
 | T08 | Cả hai node có dữ liệu trên CoreIOT. Bật/tắt LED từ widget và quay LED thật cùng kết quả RPC. | Video, telemetry của hai node, kết quả ACK, log trường hợp hết hạn khi board mất kết nối. |
 | T09 | Giữ điện thoại yên đến hết hiệu chuẩn, di chuyển rồi để yên. Qua dashboard cloud kiểm tra `motion_event` và `motion_active`. | Trạng thái baseline, ngưỡng học được, timestamp sự kiện và bản ghi trên CoreIOT. Mô hình dùng RMS mỗi 5 mẫu và median/MAD học từ 12 cửa sổ nền. |
-| T10 | Đổi mức sáng thật và bấm **Turn on** hoặc **Turn off** trên dashboard PC. | Đồ thị, trạng thái LED và xác nhận lệnh. |
+| T10 | Show the DHT20 readings and control the LED from the PC. | Record readings, LED and Gateway acknowledgement. |
 | T15 | Mở Gateway trên CoreIOT và đối chiếu hai node theo ID và timestamp. Dừng một node quá thời gian chờ khi Gateway vẫn chạy, rồi cho node gửi dữ liệu lại. Lặp lại sau khi MQTT kết nối lại. | Trạng thái node và dữ liệu trên tenant trước/sau, cùng log connect/disconnect của Gateway. |
 | N06, dự phòng | Cho điện thoại tạo sự kiện, khởi động lại Gateway, xem log vẫn còn và xuất CSV. | Video giao diện tự phát hiện và lưu sự kiện, kèm CSV ghi được. |
 
@@ -231,27 +288,23 @@ Mỗi test phần cứng lặp ít nhất ba lần cho báo cáo. Đo độ tr�
 
 ## C02: DHT20 monitoring and control dashboard
 
-The dashboard configuration at `coreiot/dashboards/monitoring_control_dashboard.json` now uses DHT20 `temperature_c` (°C) and `humidity_pct` (% RH), while retaining reported `led_on`, phone `acc_x/y/z` (m/s²), and two-way `setLed` true/false requests with a 10-second timeout. DHT20 is one sensor measuring two quantities; the phone remains the separate sensor node. Thirteen widgets provide six latest values, three separate-unit histories, overview, two LED request buttons and a diagnostic terminal. The last-15-minute window uses no aggregation.
-
-**Deployment status (9 December 2026):** the DHT20 configuration is deployed at [IoT261 — Monitoring & Control](https://app.coreiot.io/dashboards/6df991a0-f3f7-11f1-bf78-4164591af315). It was imported through the native CoreIOT UI, reopened after reload, checked at desktop size and in a 647-pixel-wide Chrome window, and exported again. The tracked JSON is byte-identical to that final native export; its 13-widget layout passes the offline validator. The narrow-window check verifies responsive rendering, not operation on a physical phone.
+The [cloud dashboard](https://app.coreiot.io/dashboards/6df991a0-f3f7-11f1-bf78-4164591af315) was last verified with 13 widgets. C06 added two health cards in Git. This branch adds two phone controls, a phone terminal and three cards for measurement state, anomaly score and inference time. The resulting 21-widget configuration needs import and live verification.
 
 A native export of the previous light configuration was saved before changes. Direct editing left copied humidity widgets outside the grid and native dragging did not resolve their positions. That editor draft is retained at the previous dashboard ID `9e030b00-f30d-11f1-8f3c-9d5fb269b645`, named `Archive — C02 DHT20 editor draft (2026-12-09)`. It is not the active dashboard or a clean rollback copy. The validated configuration was imported as the replacement above. The two older P03/lab dashboards were not edited. Use the new active URL for integration and review.
 
 No production readings or physical LED actions were verified. The cards display no data, health remains Unknown, and controls show that no target is configured. These are expected incomplete states; deployment does not establish C02/T11 acceptance.
 
-The DHT20 mapping follows Khang's `feat/khang-dht20-app` at `247d4f113e9995afe9677471ca7ced1d73067c31`, authorized by Dat after review feedback. Viết must review the updated firmware/Gateway interface. Current main at `19d2a5c` includes merged P04 PR #54 but still requires `light_raw`; it rejects DHT20-only telemetry with `invalid_telemetry`. Coordinate the DHT20 producer/Gateway change before commissioning. This branch changes no Gateway or firmware source.
-
-YoloUNO and Smartphone aliases retain provisional starts-with name filters `desk-board` and `desk-phone`. Verify exact unique identities and IoT261 Board/Phone profile assignment, then select explicit targets before RPC. Native controls do not establish physical success; verify application response, firmware ACK, reported state and actual LED. The diagnostic terminal displays only its own commands' responses. Phone Start/Stop methods and published measurement-state semantics remain missing. Health stays Unknown; missing data must not be replaced by zero or synthetic samples.
+The name filters are provisional. Bind the aliases to the exact devices before sending RPC. The terminals show only their own commands.
 
 Validate with `python tests/coreiot/validate_c02_dashboard.py` (Python 3.10+). It checks DHT20 units, active data sources, aliases, two-way boolean requests and layout geometry offline. It preserves native widget structure and unused static-card metadata; there is no generated live source. Offline PASS does not mean cloud or hardware PASS.
 
 For another deployment, export the current active dashboard first, validate the proposed file, and use CoreIOT's native UI/import workflow. Confirm which dashboard is active and update its URL in the handoff when an import creates a new ID. A second import/update with the same identity, automatic overwrite behavior and clean-tenant restoration remain untested. The export does not provision profiles, devices or credentials. Git merge/revert does not apply or roll back cloud state. The local before-change export is the rollback input; the archived editor draft is not.
 
-C01 PR #55 is updated separately for the same mapping. C01 solution-template acceptance, production registration, live/physical evidence, peer review and agreed evidence sharing remain pending. Local records are under `Development_Docs/04_C02_CoreIOT_Dashboard/`; see `DHT20_Cloud_Deployment.md` and the DHT20 revision note before older phase records. No C03 work or PR merge is performed.
+C01 PR #55 is updated separately for the same mapping. C01 solution-template acceptance, production registration, live/physical evidence, peer review and agreed evidence sharing remain pending. Local records are under `Development_Docs/04_C02_CoreIOT_Dashboard/`; see `DHT20_Cloud_Deployment.md` and the DHT20 revision note before older phase records.
 
 ### C02 device health configuration
 
-The 15-widget repository configuration adds a YoloUNO health card and a Phone health card. Each reads the CoreIOT Device State `active` attribute for its device alias. A missing status displays Unknown. The cards show activity separately from the DHT20 and acceleration readings. [Device State attribute reference](https://thingsboard.io/docs/user-guide/connectivity-status/)
+The C06 configuration added a YoloUNO health card and a Phone health card. Each reads the CoreIOT Device State `active` attribute for its device alias. A missing status displays Unknown. The cards show activity separately from the DHT20 and acceleration readings. [Device State attribute reference](https://thingsboard.io/docs/user-guide/connectivity-status/)
 
 The live dashboard linked above is the earlier 13-widget export. Use this updated configuration when commissioning the dashboard after Gateway registration. The Gateway's own status still needs its production entity.
 
@@ -371,7 +424,7 @@ The cloud replay used an existing test Gateway and a simulated board. The produc
 
 1. Verify Viết's reviewed Gateway accepts `temperature_c`, `humidity_pct`, and boolean `led_on` from Khang's YoloUNO firmware. Confirm the local Gateway settings, approved CoreIOT Gateway credentials, and the exact downstream device names `desk-board` and `desk-phone` with profiles `IoT261 Board` and `IoT261 Phone`. Configure credentials locally. Export the current profiles, dashboard, and rule chain before editing, and record the Board profile's current rule-chain assignment.
 2. Start the Gateway and phyphox. Confirm that both devices connect and that the C02 dashboard shows DHT20 values from the board and acceleration from the phone. Verify the exact Board RPC target, route its profile through C03, and confirm the intended C04 recipient.
-3. Send LED ON and OFF through the C02 dashboard. For each request, record the CoreIOT response, Gateway RPC ID, board command ID and HTTP ACK, next reported `led_on` sample, and the visible LED state. Verify phone start/stop and its acknowledgements once G03 exposes those methods.
+3. Send LED ON and OFF through the C02 dashboard. For each request, record the CoreIOT response, Gateway RPC ID, board command ID and HTTP ACK, next reported `led_on` sample, and the visible LED state. Repeat for the phone with `setMeasuring` and record both acknowledgements.
 4. Starting below both thresholds, use separate controlled DHT20 readings at or above 35 °C and 80% RH to exercise each alarm. Record the reading, alarm type, severity, and C04 inbox timestamp. Bring both values below their thresholds and verify Cleared in the alarm list without an extra C04 notification.
 5. Re-export the final profiles, dashboard, and rule chain. Run the offline validators and record the source SHA and export hashes with the demo traces. Record local and tenant time zones. If a configuration change has to be rolled back, restore the previous profile route and reapply the saved export to the verified entity, then reopen it to check the result.
 
@@ -391,7 +444,7 @@ This package uses the DHT20 configuration from C01–C05. CoreIOT's Solution tem
 
 1. Open **Device profiles → + → Import device profile** and import `iot261_board.json` and `iot261_phone.json`. Reuse an existing profile only after checking that its settings match the export.
 2. Open **Rule chains → + → Import rule chain** and import the DHT20 thresholds chain. Keep it non-root, then select it as the default rule chain for `IoT261 Board`. Preserve the tenant's existing root and the Phone profile's routing.
-3. Configure a Gateway entity with **Is gateway** enabled. Once Viết has integrated the DHT20 Gateway contract, configure its access token locally and use MQTT over TLS. Let the Gateway register `desk-board` with `IoT261 Board` and `desk-phone` with `IoT261 Phone`. Use the names in the manifest to avoid duplicate devices. The Board sends `temperature_c`, `humidity_pct`, and `led_on`. The phone supplies `acc_x`, `acc_y`, and `acc_z`.
-4. Use **Dashboards → + → Import dashboard** with the C02 JSON. After the downstream devices have registered, bind the YoloUNO and Smartphone aliases to the exact devices. Set the target for both `setLed` controls and the RPC diagnostics to `desk-board`. Save the dashboard. [CoreIOT dashboard import guide](https://coreiot.io/docs/tong-quan-ve-dashboard/)
+3. Configure a Gateway entity with **Is gateway** enabled. After team review, configure its access token locally and use MQTT over TLS. Let the Gateway register `desk-board` with `IoT261 Board` and `desk-phone` with `IoT261 Phone`. Use the names in the manifest to avoid duplicate devices. The Board sends `temperature_c`, `humidity_pct`, and `led_on`. The phone supplies `acc_x`, `acc_y`, and `acc_z`.
+4. Use **Dashboards → + → Import dashboard** with the C02 JSON. After the downstream devices have registered, bind the YoloUNO and Smartphone aliases to the exact devices. Target `desk-board` for LED controls and Board diagnostics. Target `desk-phone` for measurement controls and Phone diagnostics. Save the dashboard. [CoreIOT dashboard import guide](https://coreiot.io/docs/tong-quan-ve-dashboard/)
 5. In **Notification center**, add the Alarm template with Web delivery and fill its subject and message from the setup JSON. Add one Alarm rule using that template. Select the **Alarm created** event and the two listed alarm types, choose the intended tenant recipient, and enable the rule.
 6. To update an existing tenant, export the original assets before editing and record the previous Board profile route, dashboard target, and notification settings. Keep credentials in ignored local Gateway configuration. Use the [C05 runbook](#c05-dht20-integration-runbook) when integration testing resumes.

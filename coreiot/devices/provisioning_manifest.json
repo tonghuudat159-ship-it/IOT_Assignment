@@ -5,7 +5,7 @@
   "contract": {
     "pull_request": "https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54",
     "commit": "36d4b72a85b761183efdc3c3b0a956cbcf608748",
-    "version": "P04 original mapping plus proposed DHT20 revision",
+    "version": "P04 with DHT20, optional TinyML and phyphox measurement control",
     "approval": "provisional_user_authorization_2026-12-07",
     "team_review": "pending",
     "dht20_revision": {
@@ -64,7 +64,20 @@
           "unit": null
         }
       },
-      "rpc_method": "setLed"
+      "rpc_method": "setLed",
+      "optional_telemetry": {
+        "anomaly_score": {
+          "type": "number",
+          "range": [
+            0,
+            1
+          ]
+        },
+        "inference_us": {
+          "type": "integer",
+          "unit": "µs"
+        }
+      }
     },
     {
       "name": "desk-phone",
@@ -88,9 +101,13 @@
         "phone_elapsed_s": {
           "type": "number",
           "unit": "s"
+        },
+        "measuring": {
+          "type": "boolean",
+          "unit": null
         }
       },
-      "rpc_method": null
+      "rpc_method": "setMeasuring"
     }
   ],
   "timestamp": {
@@ -109,6 +126,6 @@
     "Profiles exist; downstream production devices and Gateway do not yet exist.",
     "No telemetry, authentication or physical RPC acceptance is claimed.",
     "Git merge or revert does not apply or roll back cloud changes.",
-    "DHT20 producer/Gateway schema requires Viet review; current main rejects DHT20-only payloads. No DHT20 deployment or hardware verification is claimed."
+    "This integration branch supports DHT20. Team review and physical verification remain pending."
   ]
 }
