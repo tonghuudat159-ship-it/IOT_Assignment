@@ -128,9 +128,17 @@ void BoardGatewayClient::upload_telemetry() {
         Serial.printf("[E05] Skipping stale or invalid DHT20 reading; status=%d\n", sample.status);
         return;
     }
-    char body[100];
-    snprintf(body, sizeof(body), "{\"temperature_c\":%.2f,\"humidity_pct\":%.2f,\"led_on\":%s}",
-             sample.temperature_c, sample.humidity_pct, led_.is_on() ? "true" : "false");
+    StaticJsonDocument<256> telemetry;
+    telemetry["temperature_c"] = sample.temperature_c;
+    telemetry["humidity_pct"] = sample.humidity_pct;
+    telemetry["led_on"] = led_.is_on();
+    if (sample.anomaly_score >= 0) {
+        telemetry["anomaly_score"] = sample.anomaly_score;
+        telemetry["inference_us"] = sample.inference_us;
+    }
+    char body[192];
+    if (telemetry.overflowed() || measureJson(telemetry) >= sizeof(body)) return;
+    serializeJson(telemetry, body, sizeof(body));
     const int status = request(device_path_ + "/telemetry", true, body);
     if (status != 202) Serial.printf("[E05] Telemetry HTTP status: %d\n", status);
 }

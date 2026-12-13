@@ -44,6 +44,9 @@ void setup() {
                   static_cast<unsigned long>(ESP.getFlashChipSize()));
     Serial.printf("[E06] DHT20 I2C connected=%d\n", sensor.begin());
     led.begin();
+#ifdef IOT261_TINYML
+    if (!sensor.start_tasks()) Serial.println("[FreeRTOS] Sensor pipeline unavailable");
+#endif
     web_ui.register_routes();
     ota.register_routes();
     gateway.begin();
@@ -55,7 +58,10 @@ void setup() {
 }
 
 void loop() {
+#ifndef IOT261_TINYML
     sensor.update(millis());
+#endif
+    // Arduino loopTask is the sole owner of Wi-Fi, HTTP, OTA and the LED.
     const bool connected = WiFi.status() == WL_CONNECTED;
     if (connected && !was_connected) {
         Serial.print("[E06] Board web UI and /ota: http://");

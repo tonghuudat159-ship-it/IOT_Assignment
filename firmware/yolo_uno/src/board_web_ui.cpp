@@ -59,6 +59,7 @@ R"html(</header>
 <section class="card led-card" aria-labelledby="led-title"><div><p class="eyebrow">Control</p><h2 id="led-title">LED</h2><p class="sub">Last commanded state on the board</p></div><div class="led-display"><span id="lamp" class="lamp" aria-hidden="true"></span><div><output id="led" class="led-state">--</output><span class="state-note">Manual control</span></div></div><div class="actions"><button id="turn-on" type="button">Turn on</button><button id="turn-off" type="button">Turn off</button></div></section>
 </div>
 <div class="meta"><span>Sensor: <strong id="sensor-state">Waiting for data</strong></span><span>Sample time since boot: <strong id="sample-time">--</strong></span><span>Sensor sample: <strong>every 5 seconds</strong></span></div>
+<p id="tinyml" class="meta" hidden></p>
 <p id="message" class="message" role="alert" aria-live="polite"></p>
 </main></div>
 <script>
@@ -78,6 +79,9 @@ function render(d){
   el('humidity').textContent=d.sensor_ready?Number(d.humidity_pct).toFixed(1):'--';
   el('sensor-state').textContent=d.sensor_ready?'Ready':d.sensor_status===-101?'Waiting for first sample':'Read failed (code '+d.sensor_status+')';
   el('sample-time').textContent=d.sampled_at_ms?(d.sampled_at_ms/1000).toFixed(1)+' s':'--';
+  const ml=el('tinyml');
+  ml.hidden=!Number.isFinite(d.anomaly_score);
+  ml.textContent=ml.hidden?'':'TinyML · '+(d.anomaly_score>=0.5?'Anomaly':'Normal')+' · score '+d.anomaly_score.toFixed(4)+' · '+d.inference_us+' µs';
   el('led').textContent=d.led_on?'On':'Off';
   el('lamp').classList.toggle('on',d.led_on);
   el('turn-on').classList.toggle('selected',d.led_on);
@@ -89,6 +93,7 @@ function render(d){
 function showError(text){
   el('connection').className='connection offline';el('connection-text').textContent='Disconnected';
   el('temperature').textContent='--';el('humidity').textContent='--';el('sample-time').textContent='--';
+  el('tinyml').textContent='';
   el('sensor-state').textContent='No data';el('led').textContent='Unknown';
   el('lamp').classList.remove('on');el('turn-on').classList.remove('selected');el('turn-off').classList.remove('selected');
   el('message').textContent=text;
@@ -125,12 +130,18 @@ void BoardWebUi::register_routes() {
 
 void BoardWebUi::send_status() {
     const TempHumidityReading reading = sensor_.reading();
-    char body[192];
+    char body[256];
     if (reading.valid) {
         snprintf(body, sizeof(body),
                  "{\"sensor_ready\":true,\"temperature_c\":%.2f,\"humidity_pct\":%.2f,\"sampled_at_ms\":%lu,\"sensor_status\":0,\"led_on\":%s}",
                  reading.temperature_c, reading.humidity_pct,
                  static_cast<unsigned long>(reading.sampled_at_ms), led_.is_on() ? "true" : "false");
+        if (reading.anomaly_score >= 0) {
+            const size_t offset = strlen(body) - 1;
+            snprintf(body + offset, sizeof(body) - offset,
+                     ",\"anomaly_score\":%.6f,\"inference_us\":%lu}",
+                     reading.anomaly_score, static_cast<unsigned long>(reading.inference_us));
+        }
     } else {
         snprintf(body, sizeof(body),
                  "{\"sensor_ready\":false,\"temperature_c\":null,\"humidity_pct\":null,\"sampled_at_ms\":%lu,\"sensor_status\":%d,\"led_on\":%s}",

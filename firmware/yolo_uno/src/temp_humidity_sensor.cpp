@@ -1,6 +1,9 @@
 #include "temp_humidity_sensor.h"
 
 #include <cmath>
+#ifdef IOT261_TINYML
+#include "dht_inference.h"
+#endif
 
 namespace {
 constexpr int kInvalidRange = -100;
@@ -69,5 +72,64 @@ bool TempHumiditySensor::update(uint32_t now_ms) {
 }
 
 TempHumidityReading TempHumiditySensor::reading() const {
+#ifdef IOT261_TINYML
+    TempHumidityReading sample;
+    if (processed_) xQueuePeek(processed_, &sample, 0);
+    if (sample.valid && millis() - sample.sampled_at_ms > 7500) {
+        sample.valid = false;
+        sample.status = DHT20_ERROR_READ_TIMEOUT;
+    }
+    return sample;
+#else
     return latest_;
+#endif
 }
+
+#ifdef IOT261_TINYML
+bool TempHumiditySensor::start_tasks() {
+    // Each queue holds one complete snapshot. A slow client never blocks I2C.
+    raw_ = xQueueCreate(1, sizeof(TempHumidityReading));
+    processed_ = xQueueCreate(1, sizeof(TempHumidityReading));
+    if (!raw_ || !processed_) return false;
+    const auto classify = [](void* context) {
+        auto& sensor = *static_cast<TempHumiditySensor*>(context);
+        const bool ready = init_inference();
+        if (!ready) Serial.println("[TinyML] Init failed. Sending sensor values only.");
+        TempHumidityReading sample;
+        for (;;) {
+            if (xQueueReceive(sensor.raw_, &sample, portMAX_DELAY) != pdTRUE) continue;
+            if (sample.valid && ready) {
+                const uint32_t start = micros();
+                float score;
+                if (infer_dht(sample.temperature_c, sample.humidity_pct, score)) {
+                    sample.anomaly_score = score;
+                    sample.inference_us = micros() - start;
+                    Serial.printf("[TinyML] T=%.2f H=%.2f score=%.4f %s %lu us\n",
+                                  sample.temperature_c, sample.humidity_pct, score,
+                                  score >= 0.5f ? "anomaly" : "normal",
+                                  static_cast<unsigned long>(sample.inference_us));
+                } else {
+                    Serial.println("[TinyML] Inference failed");
+                }
+            }
+            xQueueOverwrite(sensor.processed_, &sample);
+        }
+    };
+    const auto acquire = [](void* context) {
+        auto& sensor = *static_cast<TempHumiditySensor*>(context);
+        for (;;) {
+            if (sensor.update(millis())) {
+                xQueueOverwrite(sensor.raw_, &sensor.latest_);
+            }
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+    };
+    TaskHandle_t worker = nullptr;
+    if (xTaskCreate(classify, "tinyml", 12288, this, 1, &worker) != pdPASS) return false;
+    if (xTaskCreate(acquire, "dht20", 4096, this, 2, nullptr) != pdPASS) {
+        vTaskDelete(worker);
+        return false;
+    }
+    return true;
+}
+#endif
