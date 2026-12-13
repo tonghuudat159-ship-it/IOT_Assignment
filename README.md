@@ -340,6 +340,26 @@ pio run -d firmware/yolo_uno -e compat_tinyml -j 1
 
 Khi thêm library: xác định task/nhu cầu, upstream/version/license/transitives, kiểm duplicate headers/providers, pin rõ ràng, compile/link probe phù hợp, rồi mới activate trong task implementation đã review. Không include tất cả libraries trong main. Giữ notices và review nghĩa vụ license khi dùng/phân phối; không tự nâng latest. P04 chốt production interface/schema/IDs/error/timeout trước integration.
 
+## Chạy technical spike P03
+
+Các probes trong `tests/spikes/p03_coreiot/` chỉ dùng với entities có prefix `IOT261_P03_TEST_`, không phải PC Gateway production. Từ root repository:
+
+```powershell
+py -3.12 -m venv tests/spikes/p03_coreiot/.venv
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe -m pip install -r tests/spikes/p03_coreiot/requirements.txt
+Copy-Item tests/spikes/p03_coreiot/.env.example tests/spikes/p03_coreiot/.env
+```
+
+Điền endpoint đã kiểm chứng và credentials của device/Gateway test vào `.env` (đã ignore). TLS bật mặc định và kiểm tra certificate; CA trống dùng system trust. Xác minh đúng profile và entities test trước khi chạy. Chạy từng probe độc lập:
+
+```powershell
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/mqtt_device_probe.py --value 25
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/gateway_telemetry_probe.py
+.\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/gateway_rpc_probe.py
+```
+
+Khi RPC probe báo `RPC_READY`, gửi `p03Echo` từ widget test tới `IOT261_P03_TEST_NODE_A`. Tùy chọn `--ignore-response` bỏ qua phản hồi rồi disconnect để quan sát đường timeout khi không trả lời/ngắt kết nối. Exit 0 xác nhận phần protocol của probe; luôn kiểm tra telemetry hoặc RPC result ở CoreIOT UI. `SERVER_VERIFICATION_REQUIRED` không phải kết luận server đã lưu dữ liệu. Không chạy hai Gateway probes đồng thời với cùng credentials. Ma trận khả thi và evidence nằm ngoài repository trong `../Development_Docs/01_P03_CoreIOT_Feasibility/`.
+
 ## Coding conventions bắt buộc
 
 - Readability first, giải pháp đơn giản; mỗi module một trách nhiệm. English identifiers; comments ngắn giải thích lý do. Bốn spaces, UTF-8, LF.
@@ -367,6 +387,24 @@ Thay placeholders trước khi chạy; xác minh default/dependencies/base/accou
 Theo dõi task/owner/dependencies trên [team board](https://github.com/users/tonghuudat159-ship-it/projects/1). P01/P04 và production interfaces vẫn chờ xác nhận; C01 chưa Ready. Full contracts/evidence ở Development_Docs ngoài repo, cần kênh chia sẻ được nhóm chấp thuận; không giả định đồng đội truy cập được đường dẫn máy Đạt.
 
 Chọn build/unit/module/contract/integration/hardware test phù hợp task. Record có expected/actual/status/evidence/limitations; phân biệt mock/real và compile/runtime/hardware. Evidence/results/AI records nằm ngoài repo; không commit log/ảnh/report/ZIP. Done cần acceptance/tests/evidence/review thật và owner giải thích được; build/import PASS không task/rubric Done. Contract changes cần producer/consumer review và versioning theo P04; không tự nâng draft thành approved.
+
+## P05 development and collaboration draft
+
+The Development Contract v0.1 is ready for team review. It covers coding, Git collaboration, testing and evidence, interface reviews, and changes to the contract. The three approvals are pending. Dat prepared `Development_Contracts_v0.1_Review.zip` outside Git, and the team is tracking where to share it in [P05 issue #6](https://github.com/tonghuudat159-ship-it/IOT_Assignment/issues/6).
+
+The [team board](https://github.com/users/tonghuudat159-ship-it/projects/1) tracks Backlog, Ready, In Progress, In Review, Blocked, and Done. The [GitHub issues](https://github.com/tonghuudat159-ship-it/IOT_Assignment/issues) map the 50 tracker tasks to their owners, reviewers, planned dates, dependencies, and acceptance evidence. Keep task allocation and scoring aligned with the tracker. Confirm the phone setup owner with the team. B01 and B02 remain as references to the superseding A03 and A04 tasks. The P03 probes have their own [PR #1](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/1).
+
+### Coding and interface review
+
+Use lowerCamelCase for C/C++ functions and locals, PascalCase for types, and snake_case for files. In Python, use snake_case for functions and variables, PascalCase for types, and UPPER_SNAKE_CASE for constants. Use explicit timeouts for network calls and report input, connection, timeout, hardware, and internal failures clearly. Keep existing code formatting unless the task calls for a change.
+
+P04 provides the current Gateway baseline. Viết coordinates interface changes with the producer and consumer. Record the reason, affected modules, compatibility impact, contract version, tests, and integration evidence before updating an interface. Put reviewed technical artifacts under `contracts/` when needed. Keep DHT20 integration pending Viết's Gateway review.
+
+### PRs and acceptance evidence
+
+Document open dependencies and the intended integration order in the PR. Use `Refs #issue` for work that still has open acceptance criteria. Review the changed behavior, interfaces, tests, and evidence with the assigned reviewer before merging. Record team approval separately from implementation status. The proposal to protect `main` still needs team agreement.
+
+Choose tests that match the task. Record the test ID, environment, input, expected and actual results, status, and limitations. Label mock and synthetic results. Keep evidence outside Git and record the source commit, owner, time zone, clock source, and video timestamp where relevant. For acceptance, check the agreed contract, required build and hardware results, secrets, peer review, and AI-assisted work.
 
 ## Local configuration và secrets
 
