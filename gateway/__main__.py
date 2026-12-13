@@ -25,12 +25,14 @@ def run(config):
     )
     devices = {settings.board_id: settings.board_profile}
     workers = []
+    phone = None
     if settings.phone:
         devices[phone_id] = settings.phone.profile
-        workers.append(PhyphoxWorker(settings.phone, state, events))
+        phone = PhyphoxWorker(settings.phone, state, events)
+        workers.append(phone)
     if settings.coreiot:
-        workers.append(create_bridge(settings.coreiot, devices, state))
-    with GatewayServer(settings, state, events) as server:
+        workers.append(create_bridge(settings.coreiot, devices, state, phone))
+    with GatewayServer(settings, state, events, phone=phone) as server:
         started = []
         try:
             for worker in workers:

@@ -53,9 +53,15 @@
                 </div>
                 <p id="motion-status" class="motion-status">Waiting for samples</p>
                 <dl class="metrics">
+                    <div><dt>Acceleration X / Y / Z (m/s²)</dt><dd id="phone-axes">—</dd></div>
                     <div><dt>Window RMS</dt><dd id="motion-rms">—</dd></div>
                     <div><dt>Learned threshold</dt><dd id="motion-threshold">—</dd></div>
                 </dl>
+                <div class="buttons phone-buttons">
+                    <button id="phone-start" type="button" disabled>Start measurement</button>
+                    <button id="phone-stop" type="button" disabled>Stop measurement</button>
+                </div>
+                <p id="phone-result" class="command-result" role="status"></p>
             </section>
 
             <section class="panel" aria-labelledby="events-heading">

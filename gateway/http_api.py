@@ -49,7 +49,8 @@ def _board_values(body):
 class GatewayServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
-    def __init__(self, settings, state, events, address=None):
+    def __init__(self, settings, state, events, address=None, phone=None):
+        self.phone = phone
         self.state = state
         self.events = events
         self.token = ("Bearer " + settings.device_token).encode("ascii")
@@ -140,6 +141,16 @@ class GatewayHandler(BaseHTTPRequestHandler):
             return self._json(200, state.snapshot())
         if method == "GET" and path == "/api/local/events":
             return self._json(200, {"events": self.server.events.recent()})
+        if method == "POST" and path == "/api/local/phone":
+            if not self.server.phone:
+                raise HttpError(409, "phone_disabled")
+            result = self.server.phone.control(self._body())
+            try:
+                reply = result.result(timeout=6)
+            except TimeoutError:
+                result.cancel()
+                raise HttpError(504, "device_timeout") from None
+            return self._json(200 if reply["success"] else 502, reply)
         if method == "POST" and path == "/api/local/commands":
             return self._json(202, state.submit(parse_led_request(self._body())))
         command_path = LOCAL_COMMAND.fullmatch(path)

@@ -3,6 +3,7 @@
 import json
 import logging
 import queue
+from concurrent.futures import Future
 from threading import Event, Thread
 from time import monotonic
 
@@ -16,7 +17,9 @@ RPC_TOPIC = "v1/gateway/rpc"
 
 
 class CoreIotBridge:
-    def __init__(self, settings, devices, state, client):
+    def __init__(self, settings, devices, state, client, phone=None):
+        self.phone = phone
+        self._phone_replies = {}
         self.settings = settings
         self.devices = devices
         self.state = state
@@ -143,6 +146,17 @@ class CoreIotBridge:
         if key in self._pending:
             return
         try:
+            if device == self.state.phone_id and self.phone:
+                now = monotonic()
+                self._phone_replies = {k: v for k, v in self._phone_replies.items()
+                                       if now - v[1] < 120}
+                if key not in self._phone_replies:
+                    if len(self._phone_replies) >= 100:
+                        del self._phone_replies[next(iter(self._phone_replies))]
+                    self._phone_replies[key] = (self.phone.control(data), now)
+                future, _ = self._phone_replies[key]
+                self._pending[key] = (future, None, now)
+                return
             if device != self.state.board_id:
                 raise CommandError("device_not_controllable")
             command = self.state.submit(parse_led_request(data), rpc_id=rpc_id)
@@ -151,17 +165,22 @@ class CoreIotBridge:
             self._pending[key] = (None, error.code, monotonic())
 
     def _reply(self, generation):
-        for key, (command_id, error, queued_at) in list(self._pending.items()):
+        for key, (pending, error, queued_at) in list(self._pending.items()):
             if self._stop.is_set():
                 return
             if monotonic() - queued_at > 30:
                 del self._pending[key]
                 LOG.warning("Discarded expired CoreIOT RPC response")
                 continue
-            command = self.state.command(command_id) if command_id else None
+            phone_request = isinstance(pending, Future)
+            command = self.state.command(pending) if isinstance(pending, str) else None
             if command and command["status"] == "pending":
                 continue
-            if command and command["status"] == "succeeded":
+            if phone_request:
+                if not pending.done():
+                    continue
+                response = pending.result()
+            elif command and command["status"] == "succeeded":
                 response = {"success": True, "led_on": command["led_on"],
                             "duration_ms": command["duration_ms"]}
             else:
@@ -172,6 +191,8 @@ class CoreIotBridge:
                                  generation):
                 self.state.set_cloud_status("publish pending")
                 return
+            LOG.info("RPC device=%s id=%s command=%s response=%s", device, rpc_id,
+                     "setMeasuring" if phone_request else pending, response)
             del self._pending[key]
             self.state.set_cloud_status("online")
 
@@ -200,7 +221,7 @@ class CoreIotBridge:
                     self._stop.wait(0.8)
 
 
-def create_bridge(settings, devices, state):
+def create_bridge(settings, devices, state, phone=None):
     try:
         import paho.mqtt.client as mqtt
     except ImportError as error:
@@ -211,4 +232,4 @@ def create_bridge(settings, devices, state):
     client.max_queued_messages_set(32)
     if settings.tls_enabled:
         client.tls_set(ca_certs=str(settings.ca_file) if settings.ca_file else None)
-    return CoreIotBridge(settings, devices, state, client)
+    return CoreIotBridge(settings, devices, state, client, phone)

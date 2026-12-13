@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
 from time import monotonic, sleep
@@ -99,14 +100,80 @@ class GatewayTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def connect_bridge(self):
+    def connect_bridge(self, phone=None):
         mqtt = AcknowledgingMqtt()
         bridge = CoreIotBridge(CoreIotSettings("test.invalid", 1883, "test", False, None),
-                               DEVICES, self.state, mqtt)
+                               DEVICES, self.state, mqtt, phone)
         bridge.start()
         self.addCleanup(bridge.close)
         wait_for(lambda: self.state.snapshot()["cloud"] == "online")
         return mqtt
+
+    def start_phone(self):
+        calls = []
+        class FakePhone(BaseHTTPRequestHandler):
+            measuring = False
+
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                if self.path.startswith("/control?cmd="):
+                    calls.append(self.path)
+                    FakePhone.measuring = self.path.endswith("start")
+                    data = {"result": True}
+                else:
+                    data = {"status": {"measuring": self.measuring, "session": "test"},
+                            "buffer": {k: {"buffer": [v]} for k, v in zip(
+                                ("acc_time", "accX", "accY", "accZ"), (monotonic() % 1000, 1, 2, 3))}}
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(data).encode())
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), FakePhone)
+        self.addCleanup(server.server_close)
+        Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(server.shutdown)
+        settings = PhoneSettings(f"http://127.0.0.1:{server.server_port}", PHONE, DEVICES[PHONE], 0.1)
+        self.server.phone = PhyphoxWorker(settings, self.state, self.events)
+        self.server.phone.start()
+        self.addCleanup(self.server.phone.close)
+        wait_for(lambda: PHONE in self.state.online_devices())
+        return calls
+
+    def test_phone_paused_start_stop_and_duplicate_rpc(self):
+        calls = self.start_phone()
+        mqtt = self.connect_bridge(self.server.phone)
+
+        def replies():
+            return [d for t, d, _ in mqtt.records if t == "v1/gateway/rpc"]
+
+        for index, (rpc_id, enabled) in enumerate([(0, True), (0, True), (1, False)], 1):
+            mqtt.inject_rpc(PHONE, rpc_id, "setMeasuring", enabled)
+            wait_for(lambda: len(replies()) == index)
+            reply = replies()[-1]
+            self.assertEqual((reply["device"], reply["id"]), (PHONE, rpc_id))
+            self.assertTrue(reply["data"]["success"])
+            self.assertIs(reply["data"]["measuring"], enabled)
+            wait_for(lambda: self.state.snapshot()["devices"][PHONE]["sample"]["values"]["measuring"] is enabled)
+        self.assertEqual(calls, ["/control?cmd=start", "/control?cmd=stop"])
+        mqtt.inject_rpc(PHONE, 2, "setLed", True)
+        mqtt.inject_rpc(BOARD, 3, "setMeasuring", True)
+        wait_for(lambda: len(replies()) == 5)
+        self.assertTrue(all(d["data"]["error"] == "unsupported_method" for d in replies()[-2:]))
+        self.assertIsNone(self.state.next_command())
+
+    def test_local_phone_control_requires_boolean_and_confirmation(self):
+        path = "/api/local/phone"
+        data = {"method": "setMeasuring", "params": True}
+        self.assertEqual(self.request("POST", path, data)[0], 409)
+        calls = self.start_phone()
+        self.assertEqual(self.request("POST", path, dict(data, params="true"))[0], 400)
+        self.assertEqual(calls, [])
+        status, reply = self.request("POST", path, data)
+        self.assertEqual(status, 200)
+        self.assertTrue(reply["measuring"])
+        self.assertEqual(calls, ["/control?cmd=start"])
 
     def test_config_keeps_software_usable_locally_without_cloud(self):
         template = Path("gateway/config.example.toml").read_text(encoding="utf-8")
