@@ -48,7 +48,7 @@ Fill in the ignored local files off camera.
 
 1. Check Serial for the board IP, DHT20, TinyML arena and scores. Compare readings and inference time on the board page and [PC dashboard](http://127.0.0.1:8088/). Check the LED from both pages. If no data arrives, check sensor status, LAN address, inbound TCP 8088 on the private network and the shared board token.
 2. Start the phone and keep it still for calibration. Move it, then stop moving. Record the axes, motion transitions and event log. Stop and restart measurement from the PC.
-3. Verify that the Gateway registers both devices under the expected profiles. Back up current tenant assets. Import the [21-widget JSON](coreiot/dashboards/monitoring_control_dashboard.json) as a separate dashboard. Bind the YoloUNO and Smartphone aliases to the exact devices. Check the RPC targets before sending commands.
+3. Open the existing [21-widget dashboard](https://app.coreiot.io/dashboards/6df991a0-f3f7-11f1-bf78-4164591af315) on the team tenant. Skip the import. Verify that the Gateway registers `desk-board` under `IoT261 Board` and `desk-phone` under `IoT261 Phone`. Confirm the YoloUNO and Smartphone aliases each resolve to the intended device. Check the controls and terminals before sending commands.
 4. Run `setLed true` and `setLed false` in the Board terminal, then `setMeasuring true` and `setMeasuring false` in the Phone terminal. Check each RPC reply, Gateway log, reported state and physical device. Check the four buttons separately.
 5. Verify the Board profile routes to C03 and check the C04 recipient. Follow [C05](#c05-dht20-integration-runbook) to record the two alarms, inbox messages and clearing. Preserve the phone route and tenant root.
 6. For OTA, change the version to `demo-v2` and rebuild **demo_freertos** without USB upload. On the board's `/ota` page select `firmware/yolo_uno/.pio/build/demo_freertos/firmware.bin`. Verify the new version after reboot and repeat the DHT20, inference, LED and Gateway checks. Keep a USB recovery build available.
@@ -288,7 +288,7 @@ Mỗi test phần cứng lặp ít nhất ba lần cho báo cáo. Đo độ tr�
 
 ## C02: DHT20 monitoring and control dashboard
 
-The [cloud dashboard](https://app.coreiot.io/dashboards/6df991a0-f3f7-11f1-bf78-4164591af315) was last verified with 13 widgets. C06 added two health cards in Git. This branch adds two phone controls, a phone terminal and three cards for measurement state, anomaly score and inference time. The resulting 21-widget configuration needs import and live verification.
+On 13 December 2026 we backed up the 13-widget [cloud dashboard](https://app.coreiot.io/dashboards/6df991a0-f3f7-11f1-bf78-4164591af315) and used **Dashboard details → Upload new version** to update it in place. All 13 original widget IDs and both aliases were preserved. The eight additions cover two health cards, phone start and stop, a phone RPC terminal, measurement state, the TinyML score and inference time. After reload, all 21 widgets fit without overlapping at widths of 598 and 1366 pixels. The [checked-in JSON](coreiot/dashboards/monitoring_control_dashboard.json) is the native export downloaded after the update.
 
 A native export of the previous light configuration was saved before changes. Direct editing left copied humidity widgets outside the grid and native dragging did not resolve their positions. That editor draft is retained at the previous dashboard ID `9e030b00-f30d-11f1-8f3c-9d5fb269b645`, named `Archive — C02 DHT20 editor draft (2026-12-09)`. It is not the active dashboard or a clean rollback copy. The validated configuration was imported as the replacement above. The two older P03/lab dashboards were not edited. Use the new active URL for integration and review.
 
@@ -298,7 +298,7 @@ The name filters are provisional. Bind the aliases to the exact devices before s
 
 Validate with `python tests/coreiot/validate_c02_dashboard.py` (Python 3.10+). It checks DHT20 units, active data sources, aliases, two-way boolean requests and layout geometry offline. It preserves native widget structure and unused static-card metadata; there is no generated live source. Offline PASS does not mean cloud or hardware PASS.
 
-For another deployment, export the current active dashboard first, validate the proposed file, and use CoreIOT's native UI/import workflow. Confirm which dashboard is active and update its URL in the handoff when an import creates a new ID. A second import/update with the same identity, automatic overwrite behavior and clean-tenant restoration remain untested. The export does not provision profiles, devices or credentials. Git merge/revert does not apply or roll back cloud state. The local before-change export is the rollback input; the archived editor draft is not.
+For a clean tenant, follow the C06 setup steps below. For an existing dashboard, export a backup first and use **Upload new version** on the intended dashboard. To roll back the team dashboard, use the 13-widget backup from this update and verify the original ID after reload. The export contains no devices or credentials. Git changes have no effect on the tenant.
 
 C01 PR #55 is updated separately for the same mapping. C01 solution-template acceptance, production registration, live/physical evidence, peer review and agreed evidence sharing remain pending. Local records are under `Development_Docs/04_C02_CoreIOT_Dashboard/`; see `DHT20_Cloud_Deployment.md` and the DHT20 revision note before older phase records.
 
@@ -306,7 +306,7 @@ C01 PR #55 is updated separately for the same mapping. C01 solution-template acc
 
 The C06 configuration added a YoloUNO health card and a Phone health card. Each reads the CoreIOT Device State `active` attribute for its device alias. A missing status displays Unknown. The cards show activity separately from the DHT20 and acceleration readings. [Device State attribute reference](https://thingsboard.io/docs/user-guide/connectivity-status/)
 
-The live dashboard linked above is the earlier 13-widget export. Use this updated configuration when commissioning the dashboard after Gateway registration. The Gateway's own status still needs its production entity.
+At verification time the tenant had only lab and P03 test devices. The shared dashboard has no production RPC target until the Gateway registers both nodes. Keep the test devices separate from the demo.
 
 ## Optional libraries và compatibility builds
 
