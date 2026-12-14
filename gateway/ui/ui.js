@@ -1,9 +1,7 @@
 "use strict";
 
 const element = (id) => document.getElementById(id);
-const lightSamples = [];
 const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle: "short", timeStyle: "medium"});
-let lastLightTimestamp = null;
 let lastEvents = [];
 let selectedCommand = null;
 let isBoardOnline = false;
@@ -31,38 +29,6 @@ function updateRemoteStatus(id, label, online, warning = false) {
     chip.textContent = label;
     chip.classList.toggle("live", online);
     chip.classList.toggle("warning", warning);
-}
-
-function redrawLightChart() {
-    const canvas = element("light-chart");
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    const {width, height} = canvas.getBoundingClientRect();
-    const scale = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    context.scale(scale, scale);
-    context.strokeStyle = "#34434c";
-    for (const fraction of [0.05, 0.5, 0.95]) {
-        const y = height * fraction;
-        context.beginPath();
-        context.moveTo(0, y);
-        context.lineTo(width, y);
-        context.stroke();
-    }
-    context.lineWidth = 2;
-    context.strokeStyle = "#77e3c2";
-    context.fillStyle = "#77e3c2";
-    context.beginPath();
-    lightSamples.forEach((reading, index) => {
-        const x = lightSamples.length === 1 ? width / 2 : index * width / (lightSamples.length - 1);
-        const y = height * (0.95 - reading / 4095 * 0.90);
-        if (lightSamples.length === 1) context.arc(x, y, 3, 0, 2 * Math.PI);
-        else if (index === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
-    });
-    if (lightSamples.length === 1) context.fill();
-    else context.stroke();
 }
 
 function renderCommand(command) {
@@ -112,13 +78,12 @@ function renderState(state, trackedCommand) {
         : `${state.queued_samples} queued for upload${dropped}`;
 
     const sample = board?.sample;
-    if (sample && lastLightTimestamp !== sample.ts) {
-        lastLightTimestamp = sample.ts;
-        lightSamples.push(sample.values.light_raw);
-        if (lightSamples.length > 48) lightSamples.shift();
-        redrawLightChart();
-    }
-    element("light-level").textContent = sample?.values.light_raw ?? "—";
+    element("temperature-level").textContent = sample
+        ? sample.values.temperature_c.toFixed(1) : "—";
+    element("humidity-level").textContent = sample
+        ? sample.values.humidity_pct.toFixed(1) : "—";
+    element("board-sample-time").textContent = sample
+        ? `Last sample received ${dateFormat.format(sample.ts)}` : "Waiting for a sensor sample.";
     const led = sample?.values.led_on;
     element("led-state").classList.toggle("lit", led === true);
     element("led-state").querySelector("strong").textContent = led === undefined ? "Unknown"
@@ -201,6 +166,4 @@ function exportEvents() {
 element("led-on").addEventListener("click", () => setLed(true));
 element("led-off").addEventListener("click", () => setLed(false));
 element("download-events").addEventListener("click", exportEvents);
-window.addEventListener("resize", redrawLightChart);
-redrawLightChart();
 update();

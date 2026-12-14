@@ -6,7 +6,7 @@ PC Gateway có đầu vào cho YoloUNO và phyphox, giao diện điều khiển 
 
 ## Kiến trúc định hướng
 
-Một YoloUNO ESP32-S3 với cảm biến ánh sáng và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. Local ThingsBoard chỉ là bonus riêng, chưa triển khai. Không dùng ESP-NOW khi chưa có board thứ hai và quyết định của nhóm. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. Hợp đồng P04 bên dưới để Khang và Đạt review trước khi tích hợp. GPIO và cấu hình tenant thật chờ nhóm xác nhận.
+Một YoloUNO ESP32-S3 với cảm biến nhiệt độ/độ ẩm DHT20 qua I²C và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. Local ThingsBoard chỉ là bonus riêng, chưa triển khai. Không dùng ESP-NOW khi chưa có board thứ hai và quyết định của nhóm. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. GPIO và cấu hình tenant thật chờ nhóm xác nhận.
 
 ## Cấu trúc hiện có
 
@@ -88,6 +88,22 @@ Nếu không vào bootloader: giữ BOOT, nhấn/thả RESET, thả BOOT rồi u
 
 Heartbeat dự kiến mỗi 5 giây. `setup()` chỉ đợi Serial tối đa 2 giây; monitor mở muộn có thể bỏ lỡ boot message. Không có tác động GPIO, sensor, Wi-Fi, MQTT hoặc cloud.
 
+## E01/E04/E05 · firmware DHT20, web và Gateway
+
+Branch này đặt các chức năng đang có trên **một firmware** `e05_gateway`: DHT20 đọc mỗi 5 giây, web trên YoloUNO phục vụ `/`, `GET /api/status`, `POST /api/led`; board gửi nhiệt độ/độ ẩm và trạng thái LED lên PC Gateway, poll lệnh `setLed` và ACK. Web và Gateway dùng cùng đối tượng sensor/LED. Dashboard trên board và PC đều hiển thị °C/% RH bằng tiếng Anh. `e01_dht20_live` chỉ dùng để kiểm tra DHT20/LED qua Serial khi có board; `e04_web` kiểm tra web riêng. `src/main.cpp` vẫn là Serial baseline.
+
+Sao chép `firmware/yolo_uno/include/e01_dht20_pins.example.h`, `e04_config.example.h`, `e05_config.example.h` thành các file `.local.h` cùng tên và thay **GPIO I²C1/LED đã xác minh** cùng Wi-Fi, IP LAN Gateway và bearer token thật. File local được Git ignore. Theo [OhStem DHT20](https://docs.ohstem.vn/en/latest/module/cam-bien/dht20.html), module dùng I²C 3,3 V; [ví dụ YoloUNO](https://docs.ohstem.vn/en/latest/yolo_uno/smart_home_uno/dht20.html) nối vào I2C1, nhưng số GPIO cần đối chiếu với board thật. Không dùng chân mẫu compile để nối dây.
+
+```powershell
+pio run -d firmware/yolo_uno -e e01_dht20_live
+pio run -d firmware/yolo_uno -e e04_web
+pio run -d firmware/yolo_uno -e e05_gateway
+```
+
+Chỉ upload sau khi có board và đã kiểm flash/pin. Từ PC mở `http://<board-ip>/` để xem °C/% RH và LED; mở `http://127.0.0.1:8088/` để xem Gateway. Firmware E05 gửi JSON `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}` lên endpoint P04; mẫu DHT20 lỗi không được gửi. Board poll lệnh mỗi 0,5 giây, telemetry mỗi 2 giây, thử lại ACK sau lỗi mạng. Build và test mock không thay thế thử board→PC/LED thật.
+
+Model DHT20 của [repo TinyML tham khảo](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor) chưa được nhúng vào firmware branch này; cần kiểm dataset, training metric, normalization, RAM và inference trên YoloUNO trước khi claim T04/T05.
+
 ## Chạy PC Gateway
 
 Tại root repository:
@@ -119,7 +135,7 @@ Các ID mặc định đề xuất là `desk-board` và `desk-phone`. Đội rev
 
 | Luồng | Giao tiếp | Dữ liệu hoặc kết quả |
 |---|---|---|
-| YoloUNO → PC | `POST /api/v1/devices/{board-id}/telemetry` | JSON `{"light_raw":1200,"led_on":false}`. Giá trị ADC 12 bit từ 0 đến 4095, với trạng thái LED boolean. HTTP 202 trả `ts` theo đồng hồ PC, Unix ms. |
+| YoloUNO → PC | `POST /api/v1/devices/{board-id}/telemetry` | JSON `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}`. DHT20 gửi °C trong -40…80 và % RH trong 0…100; HTTP 202 trả `ts` theo đồng hồ PC, Unix ms. |
 | PC → YoloUNO | Board gọi `GET /api/v1/devices/{board-id}/commands/next` | HTTP 204 khi trống. HTTP 200 trả `{"id":"…","method":"setLed","params":{"enabled":true}}`. Đề xuất poll mỗi 250–500 ms. |
 | YoloUNO → PC | `POST /api/v1/devices/{board-id}/commands/{id}/ack` | Sau khi áp dụng trạng thái, gửi `{"ok":true,"led_on":true}`. Khi thao tác lỗi gửi `{"ok":false}`. Poll có thể trả lại cùng ID đến khi ACK hoặc hết hạn. Cùng ID và trạng thái nên được xử lý lặp an toàn. |
 | PC → phyphox | `GET /get?acc_time&accX&accY&accZ` | Lấy mẫu cuối của từng buffer khi thí nghiệm đang chạy. `acc_x`, `acc_y`, `acc_z` dùng m/s² và `phone_elapsed_s` là thời gian tương đối trong thí nghiệm. Timestamp cloud do PC đặt. |
