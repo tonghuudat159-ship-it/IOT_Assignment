@@ -222,6 +222,24 @@ Theo dõi task/owner/dependencies trên [team board](https://github.com/users/to
 
 Chọn build/unit/module/contract/integration/hardware test phù hợp task. Record có expected/actual/status/evidence/limitations; phân biệt mock/real và compile/runtime/hardware. Evidence/results/AI records nằm ngoài repo; không commit log/ảnh/report/ZIP. Done cần acceptance/tests/evidence/review thật và owner giải thích được; build/import PASS không task/rubric Done. Contract changes cần producer/consumer review và versioning theo P04; không tự nâng draft thành approved.
 
+## P05 development and collaboration draft
+
+The Development Contract v0.1 is ready for team review. It covers coding, Git collaboration, testing and evidence, interface reviews, and changes to the contract. The three approvals are pending. Dat prepared `Development_Contracts_v0.1_Review.zip` outside Git, and the team is tracking where to share it in [P05 issue #6](https://github.com/tonghuudat159-ship-it/IOT_Assignment/issues/6).
+
+The [team board](https://github.com/users/tonghuudat159-ship-it/projects/1) tracks Backlog, Ready, In Progress, In Review, Blocked, and Done. The [GitHub issues](https://github.com/tonghuudat159-ship-it/IOT_Assignment/issues) map the 50 tracker tasks to their owners, reviewers, planned dates, dependencies, and acceptance evidence. Keep task allocation and scoring aligned with the tracker. Confirm the phone setup owner with the team. B01 and B02 remain as references to the superseding A03 and A04 tasks. The P03 probes have their own [PR #1](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/1).
+
+### Coding and interface review
+
+Use lowerCamelCase for C/C++ functions and locals, PascalCase for types, and snake_case for files. In Python, use snake_case for functions and variables, PascalCase for types, and UPPER_SNAKE_CASE for constants. Use explicit timeouts for network calls and report input, connection, timeout, hardware, and internal failures clearly. Keep existing code formatting unless the task calls for a change.
+
+P04 provides the current Gateway baseline. Viết coordinates interface changes with the producer and consumer. Record the reason, affected modules, compatibility impact, contract version, tests, and integration evidence before updating an interface. Put reviewed technical artifacts under `contracts/` when needed. Keep DHT20 integration pending Viết's Gateway review.
+
+### PRs and acceptance evidence
+
+Document open dependencies and the intended integration order in the PR. Use `Refs #issue` for work that still has open acceptance criteria. Review the changed behavior, interfaces, tests, and evidence with the assigned reviewer before merging. Record team approval separately from implementation status. The proposal to protect `main` still needs team agreement.
+
+Choose tests that match the task. Record the test ID, environment, input, expected and actual results, status, and limitations. Label mock and synthetic results. Keep evidence outside Git and record the source commit, owner, time zone, clock source, and video timestamp where relevant. For acceptance, check the agreed contract, required build and hardware results, secrets, peer review, and AI-assisted work.
+
 ## Local configuration và secrets
 
 Gateway dùng mẫu `gateway/config.example.toml` với giá trị trống cho credentials. Khi triển khai, chỉ commit mẫu cấu hình đã loại bỏ credentials; cấu hình thật dùng `.env`, `*.local.*` hoặc `secrets.*` đã ignore. Không đưa credentials vào build flags, Serial, export JSON, Git history, screenshot hay video. Xem `git diff --cached` và `git ls-files` trước commit; `.gitignore` không bảo vệ file đã tracked. Rà soát exports trong `coreiot/` trước thêm vào Git.
