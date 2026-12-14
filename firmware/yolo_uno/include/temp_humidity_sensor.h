@@ -5,6 +5,8 @@
 
 struct TempHumidityReading {
     bool valid = false;
+    float anomaly_score = -1;  // No inference for this sample.
+    uint32_t inference_us = 0;
     float temperature_c = 0;
     float humidity_pct = 0;
     uint32_t sampled_at_ms = 0;
@@ -20,6 +22,9 @@ public:
     // Returns true only when a new read was attempted (once every 5 seconds).
     bool update(uint32_t now_ms);
     TempHumidityReading reading() const;
+#ifdef IOT261_TINYML
+    bool start_tasks();
+#endif
 
 private:
     static constexpr uint32_t kSampleIntervalMs = 5000;
@@ -29,4 +34,8 @@ private:
     bool initialized_ = false;
     uint32_t last_attempt_ms_ = 0;
     TempHumidityReading latest_;
+#ifdef IOT261_TINYML
+    QueueHandle_t raw_ = nullptr;
+    QueueHandle_t processed_ = nullptr;
+#endif
 };

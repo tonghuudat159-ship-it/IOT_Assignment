@@ -95,6 +95,17 @@ def validate(root):
                 "humidity_pct": {"type": "number", "unit": "% RH", "range": [0, 100]},
                 "led_on": {"type": "boolean", "unit": None}},
                 "Board telemetry must match the proposed DHT20 contract")
+            require(device.get("rpc_method") == "setLed"
+                    and device.get("optional_telemetry") == {
+                        "anomaly_score": {"type": "number", "range": [0, 1]},
+                        "inference_us": {"type": "integer", "unit": "µs"}},
+                    "Expected board control and the optional TinyML pair")
+        else:
+            require(device.get("rpc_method") == "setMeasuring"
+                    and device["telemetry"].get("measuring") == {"type": "boolean", "unit": None}
+                    and all(device["telemetry"][axis]["unit"] == "m/s^2"
+                            for axis in ("acc_x", "acc_y", "acc_z")),
+                    "Expected phone control and accelerometer readings")
         require(device.get("registration_status") == "pending_gateway_registration",
                 "Actual device registration remains unverified")
         relative = Path(device.get("profile_file", ""))

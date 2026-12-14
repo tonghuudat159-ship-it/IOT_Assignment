@@ -141,6 +141,37 @@ class GatewayTests(unittest.TestCase):
         wait_for(lambda: PHONE in self.state.online_devices())
         return calls
 
+    def test_demo_routes_both_nodes_with_the_same_rpc_id(self):
+        self.start_phone()
+        board = f"/api/v1/devices/{BOARD}"
+        sample = {"temperature_c": 35.0, "humidity_pct": 80.0, "led_on": False,
+                  "anomaly_score": 0.625, "inference_us": 321}
+        self.assertEqual(self.request("POST", board + "/telemetry", sample, board=True)[0], 202)
+        mqtt = self.connect_bridge(self.server.phone)
+        uploads = wait_for(lambda: next((d for t, d, _ in mqtt.records
+                                        if t == TELEMETRY_TOPIC and set(d) == set(DEVICES)), None))
+        self.assertEqual(uploads[BOARD][0]["values"], sample)
+        self.assertEqual(uploads[PHONE][0]["values"], {"measuring": False})
+        mqtt.inject_rpc(PHONE, 42, "setMeasuring", True)
+        mqtt.inject_rpc(BOARD, 42, "setLed", {"enabled": True})
+        wait_for(self.state.next_command)
+        _, cmd = self.request("GET", board + "/commands/next", board=True)
+        self.assertEqual(cmd["params"], {"enabled": True})
+        ack = board + "/commands/" + cmd["id"] + "/ack"
+        self.assertEqual(self.request("POST", ack, {"ok": True, "led_on": True}, board=True)[0], 200)
+        replies = {}
+        def collect():
+            for topic, data, _ in mqtt.records:
+                if topic == "v1/gateway/rpc":
+                    replies[data["device"], data["id"]] = data["data"]
+            return len(replies) == 2
+        wait_for(collect)
+        self.assertTrue(replies[BOARD, 42]["led_on"])
+        self.assertTrue(replies[PHONE, 42]["measuring"])
+        wait_for(lambda: any(t == TELEMETRY_TOPIC and any(
+            item["values"].get("acc_y") == 2 for item in d.get(PHONE, []))
+            for t, d, _ in mqtt.records))
+
     def test_phone_paused_start_stop_and_duplicate_rpc(self):
         calls = self.start_phone()
         mqtt = self.connect_bridge(self.server.phone)
@@ -183,6 +214,16 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(settings.board_id, BOARD)
         self.assertIsNone(settings.coreiot)
         self.assertEqual(settings.event_database.parent, path.parent)
+
+    def test_board_inference_requires_a_valid_score_and_latency_pair(self):
+        path = f"/api/v1/devices/{BOARD}/telemetry"
+        sample = {"temperature_c": 26.4, "humidity_pct": 58.2, "led_on": False}
+        for invalid in ({"anomaly_score": 0.5}, {"inference_us": 42},
+                        {"anomaly_score": True, "inference_us": 42},
+                        {"anomaly_score": 1.01, "inference_us": 42},
+                        {"anomaly_score": 0, "inference_us": -1}):
+            self.assertEqual(self.request("POST", path, sample | invalid, board=True)[0], 400)
+        self.assertFalse(self.state.online_devices())
 
     def test_device_auth_validation_and_dashboard_assets(self):
         path = f"/api/v1/devices/{BOARD}/telemetry"

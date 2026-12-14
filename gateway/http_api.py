@@ -43,7 +43,14 @@ def _board_values(body):
             or type(humidity) not in (int, float) or not 0 <= humidity <= 100
             or not math.isfinite(humidity) or type(led) is not bool):
         raise HttpError(400, "invalid_telemetry")
-    return {"temperature_c": float(temperature), "humidity_pct": float(humidity), "led_on": led}
+    values = {"temperature_c": float(temperature), "humidity_pct": float(humidity), "led_on": led}
+    if "anomaly_score" in body or "inference_us" in body:
+        score, elapsed = body.get("anomaly_score"), body.get("inference_us")
+        if (type(score) not in (float, int) or not 0 <= score <= 1
+                or type(elapsed) is not int or not 0 <= elapsed <= 0xffffffff):
+            raise HttpError(400, "invalid_inference")
+        values.update(anomaly_score=score, inference_us=elapsed)
+    return values
 
 
 class GatewayServer(ThreadingHTTPServer):
