@@ -130,6 +130,50 @@ Các route của board yêu cầu `Authorization: Bearer <board.token>`. POST d�
 
 Gateway ghi độ trễ lệnh từ lúc xếp hàng đến khi nhận ACK tại PC. ID và profile trong cấu hình xác định danh tính node. Gateway gửi connect khi nhận được mẫu mới, gửi disconnect khi node quá `offline_timeout` (mặc định 6 giây), và gửi connect khi node có dữ liệu trở lại. Khi MQTT kết nối lại, Gateway thông báo lại các node còn dữ liệu mới. Mẫu chờ CoreIOT nằm trong RAM, giới hạn 1.000 mẫu. Mẫu của node offline được giữ để gửi khi node phục hồi, trong khi node online vẫn gửi bình thường. Timestamp gốc được giữ khi gửi lại. Bộ đếm dropped hiển thị khi hàng đợi đầy. Kiểm tra kết quả hiển thị và trạng thái node trên tenant CoreIOT thật.
 
+## C01: CoreIOT profiles and provisional device mapping
+
+C01 is **partial; peer review is pending**. On 7 December 2026, we created and reopened two profiles in the assignment CoreIOT tenant: `IoT261 Board` and `IoT261 Phone`. Their native exports are in `coreiot/device_profiles/`. Both use `DEFAULT` transport, disabled standalone provisioning, and no custom alarms, dashboard or rule chain. The tenant default and P03 profiles were preserved.
+
+`coreiot/devices/provisioning_manifest.json` records the provisional mapping from [P04 PR #54](https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54), pinned to `36d4b72a85b761183efdc3c3b0a956cbcf608748`. Dat authorized using this proposal temporarily; team approval is still pending. This file is a team-maintained handoff manifest, not an importable CoreIOT export.
+
+| Component | Proposed device name | Saved profile | Registration |
+|---|---|---|---|
+| YoloUNO ESP32-S3 | `desk-board` | `IoT261 Board` | Pending Gateway registration |
+| Smartphone / phyphox | `desk-phone` | `IoT261 Phone` | Pending Gateway registration |
+| PC Gateway | Pending Viết's configuration | Pending | Not created in C01 |
+
+P04 connects downstream identities using `v1/gateway/connect`, with `device` set to the device name and `type` set to its profile name. Viết must configure the real Gateway, its access token, TLS connection and server-side registration checks in G02/G03. Avoid manually creating duplicate downstream devices. The Gateway token is the MQTT username and belongs only in ignored local configuration. Keep certificate verification enabled. These profile exports contain no credentials.
+
+The [CoreIOT catalog](https://app.coreiot.io/solutionTemplates) showed 18 solution templates on 12 December 2026. The closest options would provision a separate application with its own devices, data keys, and alarms.
+
+| Template | Why it does not fit C01 |
+| --- | --- |
+| Classroom air | Creates three room sensors and alarms for CO₂ and fine dust. Temperature and humidity are only part of its schema. |
+| Cold storage | Creates freezer and chiller devices and an energy meter. Its alarms use cold-room temperature ranges and door state. |
+| Weather station | Adds wind, rain, UV, and other weather measurements, plus simulated data. Its alarm rules include wind, heat, and UV. |
+| Smart home, Smart office, and Smart garden | Add separate demo devices, simulated data or controls for other equipment. Smart home uses shared-attribute controls, while the assignment uses `setLed` RPC. |
+
+ThingsBoard's [Temperature & Humidity sensors template](https://thingsboard.io/iot-hub/solution-templates/temperature-sensors/) is closer to the measurements, but it was absent from the CoreIOT catalog. The documented [IoT Hub install workflow](https://thingsboard.io/docs/iot-hub/user-guides/solution-templates/) uses the ThingsBoard IoT Hub catalog. I found no supported full-solution import path for that template in this CoreIOT tenant. It also provisions demo devices and a low-humidity alarm. The project needs to retain `desk-board`, `desk-phone`, `temperature_c`, `humidity_pct`, and the existing high-temperature and high-humidity behavior.
+
+C01 solution-template application remains open. The existing Board and Phone profile exports and the [C06 setup package](https://github.com/tonghuudat159-ship-it/IOT_Assignment/blob/feat/dat-c06-coreiot-package/README.md#c06-coreiot-setup-package) are available for setup. Production registration still depends on Viết's DHT20 Gateway integration.
+
+Validate the checked-in artifacts offline with Python 3.10 or later:
+
+```powershell
+python tests/coreiot/validate_c01_configs.py
+```
+
+The validator checks JSON structure, mappings, profile settings, safe paths and nonempty credential fields. It does not contact CoreIOT. For a fresh tenant, inspect its existing profiles first, then use the native device-profile import action for the two profile JSON files if available; otherwise recreate the exported fields through the UI. Reopen and export each profile to confirm the result. Restore/import execution has not been tested. Never import the handoff manifest as a platform template.
+
+Before/after exports, screenshots, test records, restore instructions and the handoff are stored outside Git at `Development_Docs/03_C01_CoreIOT_Devices_Templates/` in Dat's assignment workspace. This local path is not a shared evidence link; arrange an agreed sharing location for peer review. Git merge or revert does not apply or roll back cloud changes. Only the two new profiles were created; existing devices, dashboards, assets and P03 resources were preserved. This C01 section describes the current cloud preparation; the earlier baseline section describes Phase 00.
+
+
+### C01 DHT20 review update
+
+Dat accepted Khang's temperature/humidity direction. The manifest now records 	emperature_c (°C, -40..80), humidity_pct (% RH, 0..100), and boolean led_on, following eat/khang-dht20-app at 247d4f113e9995afe9677471ca7ced1d73067c31. Phone acceleration and identities/profiles remain unchanged. The two native profile exports are transport/settings profiles and do not enforce telemetry keys, so they need no invented cloud/schema modification.
+
+P04 PR #54 is now merged into main at 19d2a5c; it still validates the original light payload. Viết must review the proposed DHT20 Gateway/firmware schema before integration. User authorization is not peer approval. C01 PR #55 remains open. The catalog review above records the current template result. Older phase wording and the pinned original P04 commit describe the preparation baseline; this paragraph records the current revision.
+
 ## Demo và thu minh chứng
 
 | Tiêu chí | Cảnh cần quay | Minh chứng để đưa vào báo cáo |
