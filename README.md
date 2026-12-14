@@ -317,3 +317,32 @@ Gateway dùng mẫu `gateway/config.example.toml` với giá trị trống cho c
 ## Phạm vi kiểm thử
 
 Firmware mặc định dùng Serial baseline. Các kết quả compile/link và giới hạn phần cứng nằm trong phần compatibility builds từ PR #53. Test Gateway dùng HTTP local và mô phỏng MQTT, nguồn đo và trình duyệt để kiểm tra luồng xử lý. Nghiệm thu phần cứng và CoreIOT cần firmware YoloUNO, điện thoại phyphox và tenant thật.
+
+## C03 DHT20 thresholds
+
+This RuleChain stores telemetry and checks each DHT20 reading independently. It uses these provisional demo thresholds.
+
+| Telemetry | Create or update | Severity | Clear |
+| --- | --- | --- | --- |
+| `temperature_c` | ≥ 35 °C | Major | Valid reading < 35 °C |
+| `humidity_pct` | ≥ 80 % RH | Minor | Valid reading < 80 % RH |
+
+Missing readings and values outside the sensor range leave the corresponding alarm unchanged. The filters check the values received by the RuleChain. For the isolated direct MQTT test, CoreIOT converted the numeric string `"25"` to the number `25` before evaluation. Keep numeric type validation at the Gateway. Thresholds are evaluated per message without hysteresis.
+
+The saved chain is available at [IoT261 DHT20 Thresholds](https://app.coreiot.io/ruleChains/fb9a9560-f58a-11f1-bf78-4164591af315). The JSON here is its native export. It is a non-root chain and is currently unassigned. When commissioning, confirm the exact Board profile and DHT20 Gateway mapping before routing that profile to the chain. Record the profile's previous rule-chain assignment so it can be restored. The current main Gateway still expects `light_raw`. The DHT20 revision is on Khang's branch at `247d4f1`. See [C04 alarm notifications](#c04-alarm-notifications) for delivery setup.
+
+Run `node --test tests/coreiot/test_c03_rulechain.js` from the repository root. It checks the exported graph, both thresholds, alarm types and severities, and missing or invalid inputs at the rule node.
+
+CoreIOT created the correct Major and Minor alarms when the isolated P03 device published synthetic readings at both boundaries. Repeated high values kept one active alarm per type. Out-of-range and missing inputs left both alarms active, and a separately submitted normal sample cleared both. The debug pane showed incoming telemetry and outgoing alarm creation. A fast replay left both alarms active until a later normal sample, so the test does not establish processing order for rapid updates. Use separate samples and observe each state before sending the next one. The temporary test profile route was restored, the root and restored profile exports match their backups, and no active test alarms remained.
+
+Production acceptance still needs readings from the physical DHT20 through the Gateway.
+
+## C04 alarm notifications
+
+In [CoreIOT Notification Center](https://app.coreiot.io/notification/rules), the enabled rule `IoT261 C04 DHT20 Alarm Created` uses the Alarm trigger and the Alarm created event. Its alarm type filter contains `IoT261 Temperature High` and `IoT261 Humidity High`. It uses `IOT261_P03_TEST_SELF` as its only recipient, with one delivery stage.
+
+The `IoT261 C04 DHT20 Web Alert` template uses the Web channel. Set the subject to `IoT261 C04 | ${alarmType}` and the message to `${alarmOriginatorName} raised ${alarmType} (${alarmSeverity}). Check CoreIOT Alarms for the current status.`
+
+Cloud test on 2026-12-12. The isolated device `IOT261_P03_TEST_DIRECT` sent 35.0 °C and 80.0 % RH over MQTT while its profile was routed through C03. The CoreIOT inbox showed two C04 messages at 12:19:10 (tenant display time), one for the Major temperature alarm and one for the Minor humidity alarm. A second reading of 34.9 °C and 79.9 % RH cleared both alarms. The inbox still showed exactly two C04 messages, and the test profile was restored to its original rule chain.
+
+A physical DHT20 test through the Gateway is still pending. C04 delivery for the Board will begin once the Board profile is routed through C03.
