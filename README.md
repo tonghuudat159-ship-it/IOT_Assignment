@@ -346,3 +346,47 @@ The `IoT261 C04 DHT20 Web Alert` template uses the Web channel. Set the subject 
 Cloud test on 2026-12-12. The isolated device `IOT261_P03_TEST_DIRECT` sent 35.0 °C and 80.0 % RH over MQTT while its profile was routed through C03. The CoreIOT inbox showed two C04 messages at 12:19:10 (tenant display time), one for the Major temperature alarm and one for the Minor humidity alarm. A second reading of 34.9 °C and 79.9 % RH cleared both alarms. The inbox still showed exactly two C04 messages, and the test profile was restored to its original rule chain.
 
 A physical DHT20 test through the Gateway is still pending. C04 delivery for the Board will begin once the Board profile is routed through C03.
+
+## C05 DHT20 integration runbook
+
+[C05 issue #25](https://github.com/tonghuudat159-ship-it/IOT_Assignment/issues/25) covers the command round trip, alarm handling, and configuration export. The runbook is based on C04 at `c5f2737`, which includes the C03 rule chain at `b29e20c`. The PC Gateway on `main` at `19d2a5c` still requires the original light payload. Wait for Viết to review and integrate the DHT20 change before commissioning.
+
+### Checks on 12 December 2026
+
+| Check | Observed result |
+| --- | --- |
+| DHT20 telemetry to CoreIOT | A software board posted `temperature_c=26.4`, `humidity_pct=58.2`, and `led_on` over loopback HTTP to Khang's DHT20 Gateway candidate at `247d4f1`. HTTP returned 202. The isolated P03 Gateway forwarded the sample over MQTT, and CoreIOT stored both readings under `IOT261_P03_TEST_NODE_A`. |
+| CoreIOT command round trip | The isolated CoreIOT terminal sent `setLed true` and `setLed false`. The Gateway correlated RPC IDs 3 and 4 with distinct board command IDs, the simulated board polled and ACKed both through HTTP, and CoreIOT displayed successful replies for both. Latest telemetry reported `led_on=false` after the OFF request. The terminal sends a quoted JSON argument as a string, which correctly returned `invalid_params` in the first run. Use boolean parameters in that terminal. |
+| C03 and C04 alarm handling | Reopened the live evidence from the C04 threshold test. The synthetic 35.0 °C and 80.0% RH sample on `IOT261_P03_TEST_DIRECT` created the Major temperature and Minor humidity alarms and delivered two Web notifications. Both history entries show Cleared after the separate 34.9 °C and 79.9% RH sample. |
+| Configuration exports | Downloaded the live Board and Phone profiles, DHT20 dashboard, and C03 rule chain. All four matched their Git copies byte for byte on C01, C02, and C03. The existing C01/C02 validators and five C03 checks passed against these downloads. C04 notification settings are recorded in the C04 section. |
+
+The cloud replay used an existing test Gateway and a simulated board. The production dashboard had empty DHT20 cards and no RPC target, the tenant inventory had no `desk-board` or `desk-phone`, and this workstation found only Bluetooth serial ports. Physical LED and phone control, production DHT20 telemetry, and production alarm delivery are pending. Screenshots, JSON exports, the SHA-256 comparison, and traces are stored with the local C05 evidence outside Git.
+
+### Run the physical demo after G03 and E05 are ready
+
+1. Verify Viết's reviewed Gateway accepts `temperature_c`, `humidity_pct`, and boolean `led_on` from Khang's YoloUNO firmware. Confirm the local Gateway settings, approved CoreIOT Gateway credentials, and the exact downstream device names `desk-board` and `desk-phone` with profiles `IoT261 Board` and `IoT261 Phone`. Configure credentials locally. Export the current profiles, dashboard, and rule chain before editing, and record the Board profile's current rule-chain assignment.
+2. Start the Gateway and phyphox. Confirm that both devices connect and that the C02 dashboard shows DHT20 values from the board and acceleration from the phone. Verify the exact Board RPC target, route its profile through C03, and confirm the intended C04 recipient.
+3. Send LED ON and OFF through the C02 dashboard. For each request, record the CoreIOT response, Gateway RPC ID, board command ID and HTTP ACK, next reported `led_on` sample, and the visible LED state. Verify phone start/stop and its acknowledgements once G03 exposes those methods.
+4. Starting below both thresholds, use separate controlled DHT20 readings at or above 35 °C and 80% RH to exercise each alarm. Record the reading, alarm type, severity, and C04 inbox timestamp. Bring both values below their thresholds and verify Cleared in the alarm list without an extra C04 notification.
+5. Re-export the final profiles, dashboard, and rule chain. Run the offline validators and record the source SHA and export hashes with the demo traces. Record local and tenant time zones. If a configuration change has to be rolled back, restore the previous profile route and reapply the saved export to the verified entity, then reopen it to check the result.
+
+## C06 CoreIOT setup package
+
+This package uses the DHT20 configuration from C01–C05. CoreIOT's Solution templates page offers catalog installations. The package uses individual CoreIOT exports and setup instructions to recreate the assignment configuration.
+
+| File | Use |
+| --- | --- |
+| [Board and Phone profiles](coreiot/device_profiles/) | Import the two native device-profile JSON files. |
+| [Provisioning manifest](coreiot/devices/provisioning_manifest.json) | Look up downstream device names, profiles, and telemetry keys. |
+| [DHT20 rule chain](coreiot/rule_chains/dht20_threshold_rulechain.json) | Import the native C03 rule chain. |
+| [Monitoring and control dashboard](coreiot/dashboards/monitoring_control_dashboard.json) | Import the C02 dashboard with Board and Phone device health cards. |
+| [DHT20 notification setup](coreiot/notifications/dht20_web_setup.json) | Recreate the C04 Web template and rule using the values in the file. Choose the recipient in the target tenant. |
+
+### Set up a clean tenant
+
+1. Open **Device profiles → + → Import device profile** and import `iot261_board.json` and `iot261_phone.json`. Reuse an existing profile only after checking that its settings match the export.
+2. Open **Rule chains → + → Import rule chain** and import the DHT20 thresholds chain. Keep it non-root, then select it as the default rule chain for `IoT261 Board`. Preserve the tenant's existing root and the Phone profile's routing.
+3. Configure a Gateway entity with **Is gateway** enabled. Once Viết has integrated the DHT20 Gateway contract, configure its access token locally and use MQTT over TLS. Let the Gateway register `desk-board` with `IoT261 Board` and `desk-phone` with `IoT261 Phone`. Use the names in the manifest to avoid duplicate devices. The Board sends `temperature_c`, `humidity_pct`, and `led_on`. The phone supplies `acc_x`, `acc_y`, and `acc_z`.
+4. Use **Dashboards → + → Import dashboard** with the C02 JSON. After the downstream devices have registered, bind the YoloUNO and Smartphone aliases to the exact devices. Set the target for both `setLed` controls and the RPC diagnostics to `desk-board`. Save the dashboard. [CoreIOT dashboard import guide](https://coreiot.io/docs/tong-quan-ve-dashboard/)
+5. In **Notification center**, add the Alarm template with Web delivery and fill its subject and message from the setup JSON. Add one Alarm rule using that template. Select the **Alarm created** event and the two listed alarm types, choose the intended tenant recipient, and enable the rule.
+6. To update an existing tenant, export the original assets before editing and record the previous Board profile route, dashboard target, and notification settings. Keep credentials in ignored local Gateway configuration. Use the [C05 runbook](#c05-dht20-integration-runbook) when integration testing resumes.

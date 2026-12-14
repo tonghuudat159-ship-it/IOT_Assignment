@@ -1,0 +1,23 @@
+{
+  "setup": "manual",
+  "template": {
+    "name": "IoT261 C04 DHT20 Web Alert",
+    "type": "Alarm",
+    "delivery_methods": [
+      "Web"
+    ],
+    "subject": "IoT261 C04 | ${alarmType}",
+    "message": "${alarmOriginatorName} raised ${alarmType} (${alarmSeverity}). Check CoreIOT Alarms for the current status."
+  },
+  "rule": {
+    "name": "IoT261 C04 DHT20 Alarm Created",
+    "type": "Alarm",
+    "template": "IoT261 C04 DHT20 Web Alert",
+    "event": "Alarm created",
+    "alarm_types": [
+      "IoT261 Temperature High",
+      "IoT261 Humidity High"
+    ],
+    "recipient": null
+  }
+}
