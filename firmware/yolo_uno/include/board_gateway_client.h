@@ -4,7 +4,7 @@
 #include "led_output.h"
 #include "temp_humidity_sensor.h"
 
-// Board-to-PC HTTP contract from Viết's P04 Gateway branch.
+// Board-to-PC HTTP contract from Viet's P04 Gateway branch.
 class BoardGatewayClient {
 public:
     BoardGatewayClient(const char* host, uint16_t port, const char* device_id,

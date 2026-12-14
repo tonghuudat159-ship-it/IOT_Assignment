@@ -63,20 +63,20 @@ On startup the board checks two internal inputs against LiteRT results within on
 
 ## Original setup and component notes
 
-Baseline dùng chung cho bài tập lớn Internet of Things, HCMUT. Phase 02B chuẩn bị layout PlatformIO, optional libraries và compile/link probes; bản kiểm tra Serial hiện dùng môi trường `serial_smoke`. Không claim technology element, hardware hoặc production feature từ việc import thư viện. P03/P05 PR còn chờ review riêng.
+This is the shared repository for the HCMUT Internet of Things assignment. Phase 02B set up the PlatformIO layout, optional libraries, and compile/link probes. Use the `serial_smoke` environment for the Serial check. Importing a library alone does not establish a rubric claim or verify a feature on hardware. P03 and P05 are tracked separately.
 
-PC Gateway có đầu vào cho YoloUNO và phyphox, giao diện điều khiển tại PC, phát hiện chuyển động và kết nối CoreIOT qua MQTT Gateway API.
+The PC Gateway receives data from YoloUNO and phyphox, hosts a local control dashboard, detects motion, and connects to CoreIOT through the MQTT Gateway API.
 
-## Kiến trúc định hướng
+## System architecture
 
-Một YoloUNO ESP32-S3 với cảm biến nhiệt độ/độ ẩm DHT20 qua I²C và LED, một smartphone phyphox làm sensor node độc lập, PC Gateway và CoreIOT. A07 runs separately. Không dùng ESP-NOW khi chưa có board thứ hai và quyết định của nhóm. PC Gateway gom dữ liệu hai node và định tuyến lệnh về YoloUNO. GPIO và cấu hình tenant thật chờ nhóm xác nhận.
+The system uses one YoloUNO ESP32-S3 with an I²C DHT20 sensor and an LED, a smartphone running phyphox as an independent sensor node, a PC Gateway, and CoreIOT. A07 runs separately. ESP-NOW would require a second board and team approval. The PC Gateway collects data from both nodes and routes commands to YoloUNO. Confirm GPIO assignments and tenant settings before deployment.
 
-## Cấu trúc hiện có
+## Repository layout
 
 ```text
 firmware/yolo_uno/
   boards/yolo_uno.json    ESP32-S3 Serial build profile
-  include/               Firmware declarations/configuration khi có nội dung thật
+  include/               Firmware declarations and configuration
   lib/                   Six optional vendored libraries + library_inventory.json
   src/main.cpp           Main FreeRTOS firmware entry point
   test/serial_boot/      Phase 00 serial heartbeat
@@ -84,39 +84,39 @@ firmware/yolo_uno/
   library_deps.ini       Exact optional registry pins
   platformio.ini         Main firmware and compatibility environments
 gateway/
-  config.example.toml    Cấu hình mẫu
-  requirements.txt       Paho MQTT cho kết nối CoreIOT
-  ui/                    Dashboard PC và lịch sử sự kiện
-tests/test_gateway.py   Kiểm thử HTTP, MQTT mô phỏng và mô hình chuyển động
-tests/test_dashboard.js Kiểm thử trạng thái lệnh trên dashboard
+  config.example.toml    Example configuration
+  requirements.txt       Paho MQTT dependency for CoreIOT
+  ui/                    PC dashboard and event history
+tests/test_gateway.py   HTTP, simulated MQTT, and motion model tests
+tests/test_dashboard.js Dashboard command state tests
 coreiot/                 Sanitized configuration artifacts later
 README.md                Shared setup guide
 ```
 
-Firmware/hardware do Khang phát triển; PC Gateway/AI do Nguyễn Văn Viết phát triển; CoreIOT/QA/tổng hợp report do Đạt phụ trách theo tracker. Đây chỉ là định hướng trách nhiệm. Không tạo folder theo tên người. Root `contracts/`, `shared/`, `tests/`, `scripts/` chỉ thêm khi có nội dung thật. Firmware `test/` dành cho embedded probes; root `tests/` dành cho system/cloud integration, gồm P03 spikes khi PR riêng được review/merge. Tài liệu phase và evidence nằm ngoài repository trong `../Development_Docs/`.
+Khang works on firmware and hardware, Viet works on the PC Gateway and AI, and Dat works on CoreIOT, QA, and report assembly. Use the tracker to confirm task ownership. Organize directories by component. Add root-level directories such as `contracts/`, `shared/`, and `scripts/` when they have content. Keep embedded probes in firmware `test/` and system and cloud integration tests, including the P03 probes, in root `tests/`. Phase documents and evidence are kept outside this repository in `../Development_Docs/`.
 
-## Yêu cầu và tình trạng xác minh
+## Requirements and verification status
 
-- Git; Python 3.12 trở lên; PlatformIO Core 6.1.19 đã chạy trên máy setup; VS Code tùy chọn.
-- ESP32 platform được pin `platformio/espressif32@6.12.0`, Arduino ESP32 2.0.17. The default firmware uses the pinned TinyML library. Optional probe dependencies are listed below.
-- Board profile: ESP32-S3 240 MHz, QIO 80 MHz, flash profile 8 MB, USB native CDC, PSRAM chưa bật. Variant `esp32s3` của framework chỉ phục vụ Serial, **không phải mapping GPIO YoloUNO**. Không sử dụng các pin mặc định của variant này để nối sensor/LED.
-- Cấu hình cũ dùng variant ATOMS3 đã được thay. [Ví dụ OhStem](https://wiki.ohstem.vn/orc_bot/arduino_platformio/cau_hinh_project) nêu profile 8 MB; [trang sản phẩm](https://ohstem.vn/san-pham/yolo-uno/) có thông số flash không thống nhất. Cần kiểm tra module và flash thật trước upload. Build thành công không xác nhận revision board, flash hay PSRAM thực tế.
+- Git, Python 3.12 or newer, and PlatformIO Core. The setup was checked with PlatformIO Core 6.1.19. VS Code is optional.
+- The ESP32 platform is pinned to `platformio/espressif32@6.12.0` with Arduino ESP32 2.0.17. The default firmware uses the pinned TinyML library. Optional probe dependencies are listed below.
+- Board profile settings include a 240 MHz ESP32-S3, 80 MHz QIO, an 8 MB flash layout, native USB CDC, and PSRAM disabled. The framework's `esp32s3` variant supports Serial. Confirm the YoloUNO pin map before wiring the sensor or LED.
+- The current board profile replaced the old ATOMS3 variant. The [OhStem PlatformIO example](https://wiki.ohstem.vn/orc_bot/arduino_platformio/cau_hinh_project) uses an 8 MB layout, and the [product page](https://ohstem.vn/san-pham/yolo-uno/) gives different flash specifications. Check the physical module and flash capacity before uploading.
 - Use a data-capable USB-C cable. Confirm the actual serial port before uploading.
 
-## Clone và thiết lập PlatformIO
+## Clone and set up PlatformIO
 
 ```powershell
 git clone https://github.com/tonghuudat159-ship-it/IOT_Assignment.git
 cd IOT_Assignment
 ```
 
-Tái sử dụng PlatformIO đã có. Với VS Code, cài extension **PlatformIO IDE** từ publisher PlatformIO trong marketplace, rồi mở `firmware/yolo_uno` bằng Open Project. Nếu `pio` chưa nằm trong PATH, dùng PlatformIO terminal trong VS Code hoặc executable hiện có:
+Use your existing PlatformIO installation. In VS Code, install **PlatformIO IDE** from the PlatformIO publisher and use Open Project to open `firmware/yolo_uno`. If `pio` is missing from PATH, use the PlatformIO terminal or the existing executable.
 
 ```powershell
 & "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" --version
 ```
 
-Máy chưa có PlatformIO có thể cài CLI riêng bằng Python 3.12:
+If you need PlatformIO, install the CLI in a Python 3.12 virtual environment.
 
 ```powershell
 py -3.12 -m venv .venv-pio
@@ -124,7 +124,7 @@ py -3.12 -m venv .venv-pio
 .\.venv-pio\Scripts\pio.exe run -d firmware/yolo_uno -e serial_smoke
 ```
 
-Môi trường `.venv-pio/` đã được ignore. Không commit môi trường Python.
+Git ignores the `.venv-pio/` environment. Keep Python environments out of commits.
 
 ## Serial heartbeat check
 
@@ -135,14 +135,14 @@ pio run -d firmware/yolo_uno -e serial_smoke
 pio device list
 ```
 
-Trước flash, xác định đúng board/COM bằng cách rút/cắm cáp, kiểm tra flash/revision và xin phép người đang sử dụng board vì upload ghi đè firmware hiện tại. Không chọn cổng Bluetooth. Thay `COMx` bằng cổng thực tế:
+Before flashing, unplug and reconnect the board to identify its COM port. Check the board revision and flash size. Coordinate with whoever is using the board because uploading replaces the current firmware. Select the board's port and replace `COMx` with that value.
 
 ```powershell
 pio run -d firmware/yolo_uno -e serial_smoke -t upload --upload-port COMx
 pio device monitor --port COMx --baud 115200
 ```
 
-Nếu không vào bootloader: giữ BOOT, nhấn/thả RESET, thả BOOT rồi upload lại; cổng có thể đổi. Mở monitor rồi nhấn RESET để thấy:
+If the board fails to enter the bootloader, hold BOOT, press and release RESET, then release BOOT and retry the upload. Check whether the port changed. Open the monitor and press RESET to see the expected output.
 
 ```text
 [BOOT] IoT Assignment Phase 00 baseline
@@ -150,13 +150,13 @@ Nếu không vào bootloader: giữ BOOT, nhấn/thả RESET, thả BOOT rồi u
 [HEARTBEAT] baseline running
 ```
 
-Heartbeat dự kiến mỗi 5 giây. `setup()` chỉ đợi Serial tối đa 2 giây; monitor mở muộn có thể bỏ lỡ boot message. Không có tác động GPIO, sensor, Wi-Fi, MQTT hoặc cloud.
+Expect one heartbeat every five seconds. `setup()` waits up to two seconds for Serial, so a monitor opened later may miss the boot message. This probe only uses Serial.
 
-## E01/E04/E05 · firmware DHT20, web và Gateway
+## E01, E04, and E05 DHT20, web, and Gateway firmware
 
-Branch này đặt các chức năng đang có trên **một firmware** `e05_gateway`: DHT20 đọc mỗi 5 giây, web trên YoloUNO phục vụ `/`, `GET /api/status`, `POST /api/led`; board gửi nhiệt độ/độ ẩm và trạng thái LED lên PC Gateway, poll lệnh `setLed` và ACK. Web và Gateway dùng cùng đối tượng sensor/LED. Dashboard trên board và PC đều hiển thị °C/% RH bằng tiếng Anh. `e01_dht20_live` chỉ dùng để kiểm tra DHT20/LED qua Serial khi có board; `e04_web` kiểm tra web riêng. The standalone Serial heartbeat is available under `serial_smoke`.
+The standalone `e05_gateway` build combines DHT20 sampling every five seconds with the YoloUNO web endpoints `/`, `GET /api/status`, and `POST /api/led`. The board sends temperature, humidity, and LED state to the PC Gateway, polls for `setLed` commands, and acknowledges them. The web server and Gateway share the same sensor and LED objects. Both dashboards show °C and % RH. Use `e01_dht20_live` to check DHT20 and LED behavior over Serial, `e04_web` for the web interface, and `serial_smoke` for the standalone heartbeat.
 
-Sao chép `firmware/yolo_uno/include/e01_dht20_pins.example.h`, `e04_config.example.h`, `e05_config.example.h` thành các file `.local.h` cùng tên và thay **GPIO I²C1/LED đã xác minh** cùng Wi-Fi, IP LAN Gateway và bearer token thật. File local được Git ignore. Theo [OhStem DHT20](https://docs.ohstem.vn/en/latest/module/cam-bien/dht20.html), module dùng I²C 3,3 V; [ví dụ YoloUNO](https://docs.ohstem.vn/en/latest/yolo_uno/smart_home_uno/dht20.html) nối vào I2C1, nhưng số GPIO cần đối chiếu với board thật. Không dùng chân mẫu compile để nối dây.
+Copy `firmware/yolo_uno/include/e01_dht20_pins.example.h`, `e04_config.example.h`, and `e05_config.example.h` to matching `.local.h` files. Enter the verified I²C1 and LED GPIOs, Wi-Fi settings, Gateway LAN IP, and bearer token. Git ignores these local files. The [OhStem DHT20 module](https://docs.ohstem.vn/en/latest/module/cam-bien/dht20.html) uses 3.3 V I²C, and the [YoloUNO example](https://docs.ohstem.vn/en/latest/yolo_uno/smart_home_uno/dht20.html) uses I2C1. Verify the actual GPIO numbers before wiring.
 
 ```powershell
 pio run -d firmware/yolo_uno -e e01_dht20_live
@@ -164,34 +164,34 @@ pio run -d firmware/yolo_uno -e e04_web
 pio run -d firmware/yolo_uno -e e05_gateway
 ```
 
-Chỉ upload sau khi có board và đã kiểm flash/pin. Từ PC mở `http://<board-ip>/` để xem °C/% RH và LED; mở `http://127.0.0.1:8088/` để xem Gateway. Firmware E05 gửi JSON `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}` lên endpoint P04; mẫu DHT20 lỗi không được gửi. Board poll lệnh mỗi 0,5 giây, telemetry mỗi 2 giây, thử lại ACK sau lỗi mạng. Build và test mock không thay thế thử board→PC/LED thật.
+Check the board's flash and pin assignments before uploading. On the PC, open `http://<board-ip>/` for temperature, humidity, and LED state, and open `http://127.0.0.1:8088/` for the Gateway. E05 sends JSON such as `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}` to the P04 endpoint and skips invalid DHT20 samples. The board polls for commands every 0.5 seconds, sends telemetry every two seconds, and retries failed acknowledgements. Verify board-to-PC communication and LED control on hardware.
 
-HTTP client này tham khảo cách đặt timeout/Authorization và đóng kết nối trong [`ce_http_client.cpp` của dự án cũ](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/ce_http_client.cpp); endpoint/lệnh theo P04, còn telemetry đổi sang DHT20. Trên Windows, `ArduinoHttpClient` có `HttpClient.h` trùng tên không phân biệt hoa/thường với `HTTPClient.h` của ESP32; riêng env E05 dùng `lib_ignore = ArduinoHttpClient` để chọn đúng thư viện ESP32.
+The HTTP client follows the timeout, authorization, and connection cleanup examples in [the earlier project's HTTP client](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/ce_http_client.cpp). It uses the P04 endpoints and command format with DHT20 telemetry. On Windows, `HttpClient.h` from ArduinoHttpClient and `HTTPClient.h` from ESP32 differ only in capitalization. The E05 environment uses `lib_ignore = ArduinoHttpClient` to select the ESP32 library.
 
-## E06: nạp firmware qua Wi-Fi từ web YoloUNO
+## E06 Wi-Fi firmware updates from the YoloUNO web interface
 
-Môi trường `e06_web_ota` giữ E01 DHT20, E04 dashboard và E05 Gateway, đồng thời thêm trang **`http://<board-ip>/ota`**. Từ PC cùng LAN, mở trang này bằng trình duyệt, đăng nhập bằng tài khoản OTA rồi chọn file `firmware.bin` do PlatformIO build. Board ghi image vào OTA app slot còn lại, trả kết quả và khởi động lại sau 2 giây. Trang `/ota` và `GET /api/ota/status` cho xem version đang chạy, flash nhận diện và kích thước slot; trang dashboard có liên kết **Firmware update**. Đây là upload **PC → web server trên YoloUNO**, không đi qua PC Gateway, CoreIOT hoặc USB trong lần cập nhật OTA. Lần nạp firmware có OTA ban đầu vẫn phải qua USB.
+The `e06_web_ota` environment combines DHT20, the board dashboard, and Gateway support with an update page at `http://<board-ip>/ota`. From a PC on the same LAN, open the page, sign in with the OTA account, and select the PlatformIO `firmware.bin` file. The board writes the image to the other OTA slot, returns a result, and reboots after two seconds. Both `/ota` and `GET /api/ota/status` show the running version, detected flash capacity, and slot size. The board dashboard links to **Firmware update**. Install the first OTA-capable firmware over USB. Subsequent updates go directly from the browser to the board over Wi-Fi.
 
-Profile hiện tại dùng `default_8MB.csv` của Arduino-ESP32: `ota_0` và `ota_1` mỗi slot `0x330000` (3.342.336 byte), có `otadata`. E06 chỉ cho upload khi runtime thấy đủ hai slot và cả hai nằm trong dung lượng flash nhận diện; cũng kiểm kích thước file, số byte thực nhận và kết quả `Update.end()`. Build/link E06 với cấu hình tạm PASS, image 820.416 byte; **chưa có board nên chưa xác nhận dung lượng flash hoặc chạy OTA thật**. [Datasheet ESP32-S3](https://documentation.espressif.com/esp32_s3_datasheet_en.pdf) nêu nhiều biến thể flash; [OhStem mô tả YoloUNO 16 MB](https://wiki.ohstem.vn/yolo_uno/yolo_uno_khoi_lenh/gioi_thieu_yolo_uno), còn board profile repo đang là 8 MB. Xác minh flash bằng `esptool flash_id` và ảnh chip/module trên board thật trước lần flash USB. Nếu board dưới 8 MB, không nạp profile này; sửa board profile và partition trước.
+The board profile uses Arduino-ESP32's `default_8MB.csv`, with two `0x330000`-byte (3,342,336-byte) slots, `ota_0` and `ota_1`, and an `otadata` partition. E06 checks that both slots fit within the detected flash, verifies the upload size and byte count, and checks the result of `Update.end()`. The original E06 compile/link check produced an 820,416-byte image before hardware testing. The [ESP32-S3 datasheet](https://documentation.espressif.com/esp32_s3_datasheet_en.pdf) lists several flash variants, and [OhStem's YoloUNO guide](https://wiki.ohstem.vn/yolo_uno/yolo_uno_khoi_lenh/gioi_thieu_yolo_uno) lists 16 MB. Check the physical module and use `esptool flash_id` before the initial USB flash. Boards with less than 8 MB need a different board profile and partition layout.
 
-Khi có board, copy `e06_config.example.h` thành `firmware/yolo_uno/include/e06_config.local.h`, điền tên đăng nhập, mật khẩu riêng ít nhất 16 ký tự và `E06_FIRMWARE_VERSION`. Giữ file local ngoài Git. Trình duyệt gửi upload với Basic authentication trên HTTP, nên chỉ dùng mạng Wi-Fi demo được kiểm soát, không mở port OTA ra Internet. Đường upload yêu cầu request từ trang OTA cùng origin; file sai, quá slot, thiếu byte hoặc lỗi flash sẽ không kích hoạt reboot.
+Copy `e06_config.example.h` to `firmware/yolo_uno/include/e06_config.local.h`. Set the username, a unique password of at least 16 characters, and `E06_FIRMWARE_VERSION`. Keep the local file out of Git. The browser uses Basic authentication over HTTP, so use a controlled demo LAN and keep the OTA port off the Internet. The upload endpoint requires a same-origin request from the OTA page. Invalid files, oversized or incomplete uploads, and flash errors leave the current firmware running.
 
 ```powershell
-# 1. Sau khi xác minh flash, chân I²C/LED và điền e04/e05/e06_config.local.h:
+# 1. Check the flash, I²C and LED pins, and the e04/e05/e06 local configuration.
 pio run -d firmware/yolo_uno -e e06_web_ota
 pio run -d firmware/yolo_uno -e e06_web_ota -t upload --upload-port COMx
 pio device monitor --port COMx --baud 115200
 
-# 2. Đổi E06_FIRMWARE_VERSION từ e06-v1 thành e06-v2, build lại:
+# 2. Change E06_FIRMWARE_VERSION from e06-v1 to e06-v2 and rebuild.
 pio run -d firmware/yolo_uno -e e06_web_ota
-# Chọn firmware/yolo_uno/.pio/build/e06_web_ota/firmware.bin trên http://<board-ip>/ota
+# Open http://<board-ip>/ota and select firmware/yolo_uno/.pio/build/e06_web_ota/firmware.bin.
 ```
 
-Sau OTA, mở lại `/ota`, kiểm version v2, rồi kiểm `/`, DHT20, LED và Gateway. Lưu log Serial, ảnh version trước/sau, kích thước binary, partition table và video upload qua Wi-Fi cho A09/T14. Nếu bản mới không khởi động, khôi phục qua USB bằng firmware v1 đã lưu; nhánh này chưa cấu hình bootloader rollback tự động. Không claim T14 trước khi chạy v1 → v2 trên board thật.
+After OTA, reopen `/ota` and confirm version v2. Check the board dashboard, DHT20, LED, and Gateway again. Keep the Serial log, screenshots of both versions, binary size, partition table, and Wi-Fi upload video for A09/T14. If the new version fails to boot, recover over USB with the saved v1 image. E06 uses manual USB recovery. Verify v1 → v2 on hardware before claiming T14.
 
-## Chạy PC Gateway
+## Run the PC Gateway
 
-Tại root repository:
+Run these commands from the repository root.
 
 ```powershell
 py -3.12 -m venv gateway/.venv
@@ -200,11 +200,11 @@ if (!(Test-Path gateway/config.local.toml)) { Copy-Item gateway/config.example.t
 .\gateway\.venv\Scripts\python.exe -c "from secrets import token_urlsafe; print(token_urlsafe(24))"
 ```
 
-Điền token vừa tạo vào `board.token` trong `gateway/config.local.toml` và cấu hình cục bộ của firmware. Khi thử board qua Wi-Fi, đặt `server.bind = "0.0.0.0"` và dùng IP của PC trên mạng LAN làm địa chỉ Gateway trong firmware. Dashboard vẫn mở trên PC qua loopback. Board, điện thoại và PC cần liên lạc được qua cùng mạng demo.
+Put the generated token in `board.token` in `gateway/config.local.toml` and in the firmware's local configuration. To connect over Wi-Fi, set `server.bind = "0.0.0.0"` and use the PC's LAN IP as the Gateway address in the firmware. The local dashboard is still accessible over loopback. Place the board, phone, and PC on a demo network where they can reach one another.
 
-1. Trong phyphox mở **Acceleration (without g)**, bật **Allow remote access** và bấm chạy. Chép địa chỉ HTTP mà app hiển thị vào `phyphox.url`. Để điện thoại yên trong 12 cửa sổ đầu, khoảng 12 giây với cấu hình mẫu. [phyphox Remote Interface](https://phyphox.org/docs/remote-interface/)
-2. Để chạy với CoreIOT, dùng device có bật **Is gateway**. Điền broker host, port, Gateway access token và TLS theo cấu hình tenant đã xác minh. Hai ID node và tên profile phải khớp với phần CoreIOT của nhóm. Giữ `coreiot.enabled = false` khi kiểm thử riêng trên PC. [ThingsBoard Gateway API](https://thingsboard.io/docs/reference/gateway-api/overview/)
-3. Khởi động Gateway và mở dashboard tại `http://127.0.0.1:8088/`. Python cần chạy từ root của repo.
+1. In phyphox, open **Acceleration (without g)**, enable **Allow remote access**, and start the experiment. Copy the HTTP address shown by the app into `phyphox.url`. Leave the phone still for the first 12 windows, about 12 seconds with the example configuration. [phyphox Remote Interface](https://phyphox.org/docs/remote-interface/)
+2. For CoreIOT, select a device with **Is gateway** enabled. Fill in the verified broker host, port, Gateway access token, and TLS settings. Match the two device IDs and profile names to the team's CoreIOT setup. Use `coreiot.enabled = false` for PC-only testing. [ThingsBoard Gateway API](https://thingsboard.io/docs/reference/gateway-api/overview/)
+3. Start the Gateway from the repository root and open `http://127.0.0.1:8088/`.
 
 ```powershell
 .\gateway\.venv\Scripts\python.exe -m gateway --config gateway/config.local.toml
@@ -212,25 +212,25 @@ if (!(Test-Path gateway/config.local.toml)) { Copy-Item gateway/config.example.t
 node --test tests/test_dashboard.js
 ```
 
-Gateway local và test Python dùng standard library. Lệnh kiểm thử dashboard dùng Node.js. Khi bật CoreIOT, `requirements.txt` cung cấp Paho MQTT cùng phiên bản đã dùng ở nhánh P03. File cấu hình cục bộ và SQLite mặc định được Git ignore.
+The local Gateway and Python tests use the standard library. Dashboard tests use Node.js. With CoreIOT enabled, install the Paho MQTT version pinned in `requirements.txt`, which matches the P03 probe. Git ignores the local configuration and default SQLite database.
 
-## P04 · giao tiếp Gateway v1
+## P04 Gateway v1 interface
 
-Các ID mặc định đề xuất là `desk-board` và `desk-phone`. Đội review tên ID, profile, GPIO, broker và giới hạn thời gian của widget trước khi dùng cấu hình chung. GPIO do firmware xác định.
+The proposed default IDs are `desk-board` and `desk-phone`. The team reviews the IDs, profiles, GPIO assignments, broker, and widget timeouts before sharing a configuration. The firmware configuration defines the GPIO assignments.
 
-| Luồng | Giao tiếp | Dữ liệu hoặc kết quả |
+| Direction | Interface | Data or result |
 |---|---|---|
-| YoloUNO → PC | `POST /api/v1/devices/{board-id}/telemetry` | JSON `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}`. DHT20 gửi °C trong -40…80 và % RH trong 0…100; HTTP 202 trả `ts` theo đồng hồ PC, Unix ms. |
-| PC → YoloUNO | Board gọi `GET /api/v1/devices/{board-id}/commands/next` | HTTP 204 khi trống. HTTP 200 trả `{"id":"…","method":"setLed","params":{"enabled":true}}`. Đề xuất poll mỗi 250–500 ms. |
-| YoloUNO → PC | `POST /api/v1/devices/{board-id}/commands/{id}/ack` | Sau khi áp dụng trạng thái, gửi `{"ok":true,"led_on":true}`. Khi thao tác lỗi gửi `{"ok":false}`. Poll có thể trả lại cùng ID đến khi ACK hoặc hết hạn. Cùng ID và trạng thái nên được xử lý lặp an toàn. |
+| YoloUNO → PC | `POST /api/v1/devices/{board-id}/telemetry` | Example JSON `{"temperature_c":26.4,"humidity_pct":58.2,"led_on":false}`. Valid ranges are −40 to 80 °C and 0 to 100% RH. HTTP 202 returns the PC timestamp `ts` in Unix milliseconds. |
+| PC → YoloUNO | The board calls `GET /api/v1/devices/{board-id}/commands/next` | HTTP 204 means no command is queued. HTTP 200 returns `{"id":"…","method":"setLed","params":{"enabled":true}}`. The recommended poll interval is 250–500 ms. |
+| YoloUNO → PC | `POST /api/v1/devices/{board-id}/commands/{id}/ack` | Return `{"ok":true,"led_on":true}` after applying the requested state or `{"ok":false}` if it fails. Polls can return the same ID until the board acknowledges it or it expires. Repeating the same ID and state should be safe. |
 | CoreIOT → desk-phone | Two-way RPC `setMeasuring` | Send boolean `true` to start or `false` to stop. The Gateway calls [phyphox](https://phyphox.org/docs/remote-interface/) via `/control?cmd=start` or `/control?cmd=stop` and checks `/get` for the requested measuring state. The reply includes `success` and either `measuring` plus `duration_ms` or an error. |
-| PC → phyphox | `GET /get?acc_time&accX&accY&accZ` | Lấy mẫu cuối của từng buffer khi thí nghiệm đang chạy. `acc_x`, `acc_y`, `acc_z` dùng m/s² và `phone_elapsed_s` là thời gian tương đối trong thí nghiệm. Timestamp cloud do PC đặt. |
-| PC → CoreIOT | QoS 1, `v1/gateway/connect`, `v1/gateway/telemetry`, `v1/gateway/disconnect` | Gateway gửi `device` và `type` khi nhận dữ liệu mới của node. Khi node quá thời gian chờ dữ liệu, Gateway gửi disconnect. Bản tin telemetry gộp theo ID thành `{"desk-board":[{"ts":…,"values":{…}}],"desk-phone":[…]}`. |
-| CoreIOT ↔ PC | `v1/gateway/rpc` hai chiều | Widget gửi `setLed` cho board, với `params` boolean hoặc object có `enabled`. Gateway trả đúng `device` và `id` của RPC. Thành công trả `{"success":true,"led_on":true,"duration_ms":…}` sau ACK. Lỗi trả `{"success":false,"error":"device_timeout"}` hoặc mã lỗi tương ứng. |
+| PC → phyphox | `GET /get?acc_time&accX&accY&accZ` | Read the latest sample from each buffer while the experiment is running. `acc_x`, `acc_y`, and `acc_z` are in m/s². `phone_elapsed_s` is experiment-relative time. The PC sets the cloud timestamp. |
+| PC → CoreIOT | QoS 1, `v1/gateway/connect`, `v1/gateway/telemetry`, `v1/gateway/disconnect` | The Gateway sends `device` and `type` when it receives fresh data and disconnects nodes that time out. Telemetry is grouped by ID as `{"desk-board":[{"ts":…,"values":{…}}],"desk-phone":[…]}`. |
+| CoreIOT ↔ PC | Two-way `v1/gateway/rpc` | The widget sends `setLed` with a boolean or an object containing `enabled`. The Gateway matches the original `device` and `id`. After acknowledgement, it returns `{"success":true,"led_on":true,"duration_ms":…}` or an error such as `{"success":false,"error":"device_timeout"}`. |
 
-Các route của board yêu cầu `Authorization: Bearer <board.token>`. POST dùng `Content-Type: application/json`. HTTP 401 báo thiếu/xác thực sai, 400 báo body sai, 404 báo ID không tồn tại, 409 báo lệnh đã hết hạn hoặc ACK không khớp. Timeout mặc định 5 giây, nên đặt timeout widget ít nhất 10 giây. Lệnh là đặt trạng thái tuyệt đối để lần gửi lại cùng ID không đảo LED ngoài ý muốn.
+Board routes require `Authorization: Bearer <board.token>`. POST requests use `Content-Type: application/json`. HTTP 401 indicates missing or invalid authentication, 400 an invalid body, 404 an unknown ID, and 409 an expired command or mismatched acknowledgement. The default command timeout is five seconds. Set the widget timeout to at least ten seconds. Commands set an absolute LED state, so retrying the same ID is safe.
 
-Gateway ghi độ trễ lệnh từ lúc xếp hàng đến khi nhận ACK tại PC. ID và profile trong cấu hình xác định danh tính node. Gateway gửi connect khi nhận được mẫu mới, gửi disconnect khi node quá `offline_timeout` (mặc định 6 giây), và gửi connect khi node có dữ liệu trở lại. Khi MQTT kết nối lại, Gateway thông báo lại các node còn dữ liệu mới. Mẫu chờ CoreIOT nằm trong RAM, giới hạn 1.000 mẫu. Mẫu của node offline được giữ để gửi khi node phục hồi, trong khi node online vẫn gửi bình thường. Timestamp gốc được giữ khi gửi lại. Bộ đếm dropped hiển thị khi hàng đợi đầy. Kiểm tra kết quả hiển thị và trạng thái node trên tenant CoreIOT thật.
+The Gateway measures latency from queueing a command to receiving its acknowledgement. The configured ID and profile identify each node. The Gateway connects a node when it receives fresh data and disconnects it after `offline_timeout` (six seconds by default). New data reconnects the node. After MQTT reconnects, the Gateway announces nodes that still have fresh samples. The in-memory upload queue holds up to 1,000 samples. Samples from offline nodes wait for recovery while online nodes continue publishing. Retries keep the original timestamps. The dropped counter tracks overflow. Verify node status and chart data on the CoreIOT tenant.
 
 ## C01: CoreIOT profiles and provisional device mapping
 
@@ -242,9 +242,9 @@ C01 is **partial; peer review is pending**. On 7 December 2026, we created and r
 |---|---|---|---|
 | YoloUNO ESP32-S3 | `desk-board` | `IoT261 Board` | Pending Gateway registration |
 | Smartphone / phyphox | `desk-phone` | `IoT261 Phone` | Pending Gateway registration |
-| PC Gateway | Pending Viết's configuration | Pending | Not created in C01 |
+| PC Gateway | Pending Viet's configuration | Pending | Not created in C01 |
 
-P04 connects downstream identities using `v1/gateway/connect`, with `device` set to the device name and `type` set to its profile name. Viết must configure the real Gateway, its access token, TLS connection and server-side registration checks in G02/G03. Avoid manually creating duplicate downstream devices. The Gateway token is the MQTT username and belongs only in ignored local configuration. Keep certificate verification enabled. These profile exports contain no credentials.
+P04 connects downstream identities using `v1/gateway/connect`, with `device` set to the device name and `type` set to its profile name. Viet must configure the real Gateway, its access token, TLS connection and server-side registration checks in G02/G03. Avoid manually creating duplicate downstream devices. The Gateway token is the MQTT username and belongs only in ignored local configuration. Keep certificate verification enabled. These profile exports contain no credentials.
 
 The [CoreIOT catalog](https://app.coreiot.io/solutionTemplates) showed 18 solution templates on 12 December 2026. The closest options would provision a separate application with its own devices, data keys, and alarms.
 
@@ -274,18 +274,18 @@ Before/after exports, screenshots, test records, restore instructions and the ha
 
 The branch includes the DHT20 Gateway adapter, optional TinyML fields and phone controls. Both device profiles are unchanged. Review and live registration remain pending.
 
-## Demo và thu minh chứng
+## Demo and evidence collection
 
-| Tiêu chí | Cảnh cần quay | Minh chứng để đưa vào báo cáo |
+| Criterion | What to record | Evidence for the report |
 |---|---|---|
 | E03 / G03 | Disable timed runs in phyphox. Use Start measurement and Stop measurement on the PC, then repeat through CoreIOT. A paused phone reports `measuring=false` and stays reachable for the next start. | Record the phone screen and Gateway log with the device and RPC ID. |
-| T08 | Cả hai node có dữ liệu trên CoreIOT. Bật/tắt LED từ widget và quay LED thật cùng kết quả RPC. | Video, telemetry của hai node, kết quả ACK, log trường hợp hết hạn khi board mất kết nối. |
-| T09 | Giữ điện thoại yên đến hết hiệu chuẩn, di chuyển rồi để yên. Qua dashboard cloud kiểm tra `motion_event` và `motion_active`. | Trạng thái baseline, ngưỡng học được, timestamp sự kiện và bản ghi trên CoreIOT. Mô hình dùng RMS mỗi 5 mẫu và median/MAD học từ 12 cửa sổ nền. |
+| T08 | Show data from both nodes in CoreIOT. Use a widget to turn the LED on and off and show the physical LED and RPC result. | Video, both telemetry streams, acknowledgements, and a timeout log with the board disconnected. |
+| T09 | Keep the phone still through calibration, move it, then stop. Check `motion_event` and `motion_active` on the cloud dashboard. | Baseline state, learned threshold, event timestamps, and CoreIOT records. The model uses RMS over five samples and median/MAD learned from 12 baseline windows. |
 | T10 | Show the DHT20 readings and control the LED from the PC. | Record readings, LED and Gateway acknowledgement. |
-| T15 | Mở Gateway trên CoreIOT và đối chiếu hai node theo ID và timestamp. Dừng một node quá thời gian chờ khi Gateway vẫn chạy, rồi cho node gửi dữ liệu lại. Lặp lại sau khi MQTT kết nối lại. | Trạng thái node và dữ liệu trên tenant trước/sau, cùng log connect/disconnect của Gateway. |
-| N06, dự phòng | Cho điện thoại tạo sự kiện, khởi động lại Gateway, xem log vẫn còn và xuất CSV. | Video giao diện tự phát hiện và lưu sự kiện, kèm CSV ghi được. |
+| T15 | Open the CoreIOT Gateway and match both nodes by ID and timestamp. Stop one node until it times out, leave the Gateway running, then restore data. Repeat after reconnecting MQTT. | Tenant status and data before and after recovery, plus Gateway connect/disconnect logs. |
+| N06 (optional) | Trigger a phone event, restart the Gateway, check that history remains, and export the CSV. | Video of detection and persisted history, plus the exported CSV. |
 
-Mỗi test phần cứng lặp ít nhất ba lần cho báo cáo. Đo độ trễ lệnh từ `duration_ms`, ghi điều kiện mạng và nêu điểm đo. Video cần phân biệt test phần mềm dùng MQTT mô phỏng với thiết bị và CoreIOT thật. Khi quay, lấy cảnh kết quả và tránh hiển thị token trong cấu hình.
+Repeat each hardware test at least three times for the report. Use `duration_ms` for command latency and record the network conditions and measurement endpoints. Label simulated MQTT and live hardware/CoreIOT footage clearly. Keep credentials out of recordings.
 
 ## C02: DHT20 monitoring and control dashboard
 
@@ -309,9 +309,9 @@ The C06 configuration added a YoloUNO health card and a Phone health card. Each 
 
 At verification time the tenant had only lab and P03 test devices. The shared dashboard has no production RPC target until the Gateway registers both nodes. Keep the test devices separate from the demo.
 
-## Optional libraries và compatibility builds
+## Optional libraries and compatibility builds
 
-Reference: [Khang firmware](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/tree/08323205e7d0564c1893396d96ccdde187fb1f29), commit `08323205e7d0564c1893396d96ccdde187fb1f29`. Kế thừa PlatformIO layout và library choices có kiểm tra; không copy application tasks, credentials, GPIO, backend endpoints hoặc model cũ. Full provenance/license/version decisions nằm trong `lib/library_inventory.json` và license/copyright của từng package; source bên thứ ba không phải thuật toán nhóm tự viết.
+The PlatformIO layout and selected dependencies were adapted from [Khang's firmware](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/tree/08323205e7d0564c1893396d96ccdde187fb1f29) at commit `08323205e7d0564c1893396d96ccdde187fb1f29`. Phase 02B reused the structure and library choices. See `lib/library_inventory.json` and each package's license for provenance, versions, and licensing.
 
 | Library | Prepared version / method | License | Status |
 |---|---|---|---|
@@ -326,9 +326,9 @@ Reference: [Khang firmware](https://github.com/Thai-Khang-CE/esp32-freertos-tiny
 | TensorFlowLite_ESP32 |1.0.0 registry|Apache-2.0|Candidate only: header probe compiled, full build/link fails on Windows CreateProcess; not ready for integration|
 | LCD |Not imported|License missing|BLOCKED; exact upstream found without redistribution grant|
 
-WiFi, WebServer, Update, Wire và FreeRTOS dùng framework hiện có; không tải bản trùng. Các exact registry pins ở `library_deps.ini` chỉ active trong matching env. Vendored SDK/ElegantOTA dependency metadata được chỉnh để tránh obsolete registry coordinates, duplicate providers và transitive latest installs; source library không sửa. Không thêm knolleary PubSubClient/ArduinoJson registry song song với bản local.
+The framework already provides WiFi, WebServer, Update, Wire, and FreeRTOS. The pins in `library_deps.ini` apply only to the matching environments. The vendored SDK and ElegantOTA dependency metadata avoids obsolete registry names, duplicate providers, and unpinned transitive installs. Use the local PubSubClient and ArduinoJson packages.
 
-Default `pio run -d firmware/yolo_uno` builds the integrated `yolo_uno` application. Các compatibility probes chỉ compile/link; **không upload**:
+Running `pio run -d firmware/yolo_uno` builds the integrated `yolo_uno` application. The following compatibility probes only compile and link.
 
 ```powershell
 pio run -d firmware/yolo_uno -e serial_smoke -j 2
@@ -336,13 +336,13 @@ pio run -d firmware/yolo_uno -e compat_network -e compat_peripherals -e compat_o
 pio run -d firmware/yolo_uno -e compat_tinyml -j 1
 ```
 
-`src_dir=.` cùng source filter chọn đúng một entry point (src/main.cpp hoặc test group), không chạy probe trong firmware mặc định. `compat_network` dùng deep dependency discovery cho SDK conditional framework includes. Probes giữ API references bằng volatile false guard, không kết nối network/đọc sensor/bật OTA/inference. Baseline, network, peripherals và OTA sync/async đã compile/link PASS. TFLite1.0.0 resolve được và header probe object có, nhưng full library build/link chưa PASS (Windows gcc CreateProcess ở C sources); không gọi là compatible/runtime-ready. Header/link PASS không runtime/hardware PASS. LCD và TFLite limitations không được che bằng library source filters hoặc tắt warnings; kết quả chi tiết ngoài repo trong Phase02B docs.
+The source filter with `src_dir=.` selects one entry point, either `src/main.cpp` or a test group. `compat_network` uses deep dependency discovery for conditional SDK includes. The probes reference APIs behind a volatile false guard, leaving networking, sensors, OTA, and inference inactive. The baseline, network, peripherals, and synchronous and asynchronous OTA probes compiled and linked. The optional TFLite 1.0.0 dependency resolved and the header probe compiled, but Windows GCC failed with a CreateProcess error on C sources during the full library build. See the external Phase 02B notes for LCD and TFLite limitations. The default firmware uses the integration described above.
 
-Khi thêm library: xác định task/nhu cầu, upstream/version/license/transitives, kiểm duplicate headers/providers, pin rõ ràng, compile/link probe phù hợp, rồi mới activate trong task implementation đã review. Không include tất cả libraries trong main. Giữ notices và review nghĩa vụ license khi dùng/phân phối; không tự nâng latest. P04 chốt production interface/schema/IDs/error/timeout trước integration.
+Before adding a library, identify the task it supports and check its upstream source, version, license, transitive dependencies, and possible duplicate headers. Pin the dependency, run a focused compile/link probe, and enable it in the reviewed implementation that needs it. Preserve license notices when using or distributing the library. Confirm the P04 schema, IDs, errors, and timeouts before integration.
 
-## Chạy technical spike P03
+## Run the P03 technical spike
 
-Các probes trong `tests/spikes/p03_coreiot/` chỉ dùng với entities có prefix `IOT261_P03_TEST_`, không phải PC Gateway production. Từ root repository:
+Use the probes in `tests/spikes/p03_coreiot/` with test entities prefixed `IOT261_P03_TEST_`. Run the commands from the repository root.
 
 ```powershell
 py -3.12 -m venv tests/spikes/p03_coreiot/.venv
@@ -350,7 +350,7 @@ py -3.12 -m venv tests/spikes/p03_coreiot/.venv
 Copy-Item tests/spikes/p03_coreiot/.env.example tests/spikes/p03_coreiot/.env
 ```
 
-Điền endpoint đã kiểm chứng và credentials của device/Gateway test vào `.env` (đã ignore). TLS bật mặc định và kiểm tra certificate; CA trống dùng system trust. Xác minh đúng profile và entities test trước khi chạy. Chạy từng probe độc lập:
+Enter the verified endpoint and test device or Gateway credentials in the ignored `.env` file. TLS and certificate verification are enabled by default. Leaving the CA field blank uses the system trust store. Confirm the test profile and entities, then run each probe separately.
 
 ```powershell
 .\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/mqtt_device_probe.py --value 25
@@ -358,21 +358,23 @@ Copy-Item tests/spikes/p03_coreiot/.env.example tests/spikes/p03_coreiot/.env
 .\tests\spikes\p03_coreiot\.venv\Scripts\python.exe tests/spikes/p03_coreiot/gateway_rpc_probe.py
 ```
 
-Khi RPC probe báo `RPC_READY`, gửi `p03Echo` từ widget test tới `IOT261_P03_TEST_NODE_A`. Tùy chọn `--ignore-response` bỏ qua phản hồi rồi disconnect để quan sát đường timeout khi không trả lời/ngắt kết nối. Exit 0 xác nhận phần protocol của probe; luôn kiểm tra telemetry hoặc RPC result ở CoreIOT UI. `SERVER_VERIFICATION_REQUIRED` không phải kết luận server đã lưu dữ liệu. Không chạy hai Gateway probes đồng thời với cùng credentials. Ma trận khả thi và evidence nằm ngoài repository trong `../Development_Docs/01_P03_CoreIOT_Feasibility/`.
+When the RPC probe prints `RPC_READY`, send `p03Echo` from the test widget to `IOT261_P03_TEST_NODE_A`. Use `--ignore-response` to skip the reply and disconnect while testing timeouts. Exit code 0 confirms the probe's protocol checks. Verify telemetry or RPC results in CoreIOT when `SERVER_VERIFICATION_REQUIRED` appears. Run one Gateway probe at a time per credential. The feasibility matrix and evidence are outside the repository in `../Development_Docs/01_P03_CoreIOT_Feasibility/`.
 
-## Coding conventions bắt buộc
+## Coding conventions
 
-- Readability first, giải pháp đơn giản; mỗi module một trách nhiệm. English identifiers; comments ngắn giải thích lý do. Bốn spaces, UTF-8, LF.
-- Không function-like macro, macro gọi task/hàm hoặc tự đăng ký module. Dùng explicit function calls, `constexpr`, `const`, `enum class` và typed configuration. Chỉ cho phép preprocessor cần cho framework/platform/include guards.
-- Entry point phải thể hiện thứ tự khởi tạo. Task tương lai phải có entry function, tên, dependencies và lời gọi tạo task rõ ràng; không tạo task trong constructor, không phụ thuộc chồng chéo; đồng bộ shared data phù hợp.
-- Không `global.h` gom mọi thứ, umbrella header, circular dependency hay include `.cpp`. Chỉ include dependency cần thiết; hạn chế mutable globals. Shared module không phụ thuộc module riêng của thành viên.
-- Tách thuật toán thuần khỏi hardware I/O, Wi-Fi, MQTT, CoreIOT và FreeRTOS khi bản chất thuật toán không cần chúng. Tách khai báo/triển khai khi có ích.
-- Không nested ternary khó đọc, dead code, comment-out code cũ, design pattern thừa hoặc placeholder trả thành công giả.
-- Dùng dependency manager; kiểm tra compatibility, version, license và nguồn trước tái sử dụng. Không sửa third-party macro chỉ vì convention của nhóm.
+- Prefer simple, readable code with one responsibility per module. Use English identifiers and brief English comments that explain why. Use four spaces, UTF-8, and LF.
+- Prefer explicit calls, `constexpr`, `const`, `enum class`, and typed configuration. Use preprocessing for framework or platform needs and include guards. Avoid function-like macros and macros that call tasks or register modules.
+- Show initialization order in the entry point. Give each task a named entry function, clear dependencies, and an explicit creation call. Create tasks outside constructors and synchronize shared data.
+- Include dependencies directly and keep mutable globals to a minimum. Avoid catch-all headers, circular dependencies, and including `.cpp` files. Shared modules should be independent of member-specific modules.
+- Keep pure algorithms separate from hardware I/O, Wi-Fi, MQTT, CoreIOT, and FreeRTOS. Separate declarations and implementations when it helps readability.
+- Remove dead and commented-out code. Avoid nested ternaries, unnecessary design patterns, and placeholders that report success.
+- Use a dependency manager and check the source, version, license, and compatibility before reuse. Keep upstream conventions in vendored code.
 
-## Git collaboration và review
+## Git collaboration and review
 
-`main` là baseline ổn định. Tạo branch từ main mới nhất:
+Use English in repository documentation, UI labels, commit messages, issues, and pull requests.
+
+Use `main` as the stable baseline. Start a task branch from the latest `main`.
 
 ```powershell
 git status --short
@@ -380,13 +382,13 @@ git fetch origin
 git switch -c feat/dat-<task-id>-<short-description> origin/main
 ```
 
-Thay placeholders trước khi chạy; xác minh default/dependencies/base/account và working tree. Một task một branch riêng. Không sửa branch người khác hoặc kéo PR chưa review vào base âm thầm. Đổi tên nhánh theo người thực hiện: `feat/khang-<task-id>-<short-description>`, `feat/viet-<task-id>-<short-description>` hoặc `fix/<short-description>`. Commit dùng `chore(setup): ...`, `feat(firmware): ...`, `feat(gateway): ...`, `feat(coreiot): ...`, `test(...): ...`, `fix(...): ...`; đưa task ID thực tế vào nội dung commit. Mỗi người dùng danh tính thật và commit thay đổi của mình. Không giả tác giả, backdate, force-push hoặc rewrite history chung. Review diff/build/evidence/secrets trước PR; dùng danh tính thật. PR ghi owner/reviewer/task, objective, changed files/flow/interfaces, actual tests/evidence/limitations/AI usage và integration requirements. Không tự approve/merge, không tạo fake/empty commits. Khang: Thai-Khang-CE; Viết: nvviet05 (user confirmed). Team Contracts vẫn v0.1 Draft/Pending, không tự coi conventions hoặc library choices đã được ba người approve.
+Replace placeholders and verify the working tree, base branch, dependencies, and GitHub account. Use one branch per task, such as `feat/khang-<task-id>-<short-description>`, `feat/viet-<task-id>-<short-description>`, or `fix/<short-description>`. Confirm dependencies before stacking a branch, and coordinate edits to a teammate's branch. Use commit prefixes such as `chore(setup): ...`, `feat(firmware): ...`, `feat(gateway): ...`, `feat(coreiot): ...`, `test(...): ...`, or `fix(...): ...` and include the task ID in the commit message. Commit under your own identity and preserve shared history. Before opening a PR, review the diff, build, evidence, and credentials. Describe the owner, reviewer, task, objective, changed flows or interfaces, tests, limitations, AI use, and integration requirements in English. Use peer review before merging. Khang uses `Thai-Khang-CE`, and Viet uses `nvviet05`. The team contracts were recorded as v0.1 drafts pending approval.
 
-## Testing, contracts và secrets
+## Testing, contracts, and secrets
 
-Theo dõi task/owner/dependencies trên [team board](https://github.com/users/tonghuudat159-ship-it/projects/1). P01/P04 và production interfaces vẫn chờ xác nhận; C01 chưa Ready. Full contracts/evidence ở Development_Docs ngoài repo, cần kênh chia sẻ được nhóm chấp thuận; không giả định đồng đội truy cập được đường dẫn máy Đạt.
+Track tasks, owners, and dependencies on the [team board](https://github.com/users/tonghuudat159-ship-it/projects/1). Confirm approval of production interfaces and C01 acceptance with the team. Full contracts and evidence are outside the repository in `Development_Docs`. Share them through a location the team can access.
 
-Chọn build/unit/module/contract/integration/hardware test phù hợp task. Record có expected/actual/status/evidence/limitations; phân biệt mock/real và compile/runtime/hardware. Evidence/results/AI records nằm ngoài repo; không commit log/ảnh/report/ZIP. Done cần acceptance/tests/evidence/review thật và owner giải thích được; build/import PASS không task/rubric Done. Contract changes cần producer/consumer review và versioning theo P04; không tự nâng draft thành approved.
+Choose build, unit, module, contract, integration, and hardware tests as appropriate. Record the expected result, actual result, status, evidence, and limitations. Label mocks, runtime checks, and hardware tests clearly. Store evidence, logs, screenshots, reports, ZIP files, and AI records outside Git. Mark a task done after acceptance, tests, evidence, and review, and make sure the owner can explain the result. Get producer and consumer review for contract changes and version them through P04.
 
 ## P05 development and collaboration draft
 
@@ -398,7 +400,7 @@ The [team board](https://github.com/users/tonghuudat159-ship-it/projects/1) trac
 
 Use lowerCamelCase for C/C++ functions and locals, PascalCase for types, and snake_case for files. In Python, use snake_case for functions and variables, PascalCase for types, and UPPER_SNAKE_CASE for constants. Use explicit timeouts for network calls and report input, connection, timeout, hardware, and internal failures clearly. Keep existing code formatting unless the task calls for a change.
 
-P04 provides the current Gateway baseline. Viết coordinates interface changes with the producer and consumer. Record the reason, affected modules, compatibility impact, contract version, tests, and integration evidence before updating an interface. Put reviewed technical artifacts under `contracts/` when needed. Keep DHT20 integration pending Viết's Gateway review.
+P04 provides the current Gateway baseline. Viet coordinates interface changes with the producer and consumer. Record the reason, affected modules, compatibility impact, contract version, tests, and integration evidence before updating an interface. Put reviewed technical artifacts under `contracts/` when needed. Keep DHT20 integration pending Viet's Gateway review.
 
 ### PRs and acceptance evidence
 
@@ -406,13 +408,13 @@ Document open dependencies and the intended integration order in the PR. Use `Re
 
 Choose tests that match the task. Record the test ID, environment, input, expected and actual results, status, and limitations. Label mock and synthetic results. Keep evidence outside Git and record the source commit, owner, time zone, clock source, and video timestamp where relevant. For acceptance, check the agreed contract, required build and hardware results, secrets, peer review, and AI-assisted work.
 
-## Local configuration và secrets
+## Local configuration and secrets
 
-Gateway dùng mẫu `gateway/config.example.toml` với giá trị trống cho credentials. Khi triển khai, chỉ commit mẫu cấu hình đã loại bỏ credentials; cấu hình thật dùng `.env`, `*.local.*` hoặc `secrets.*` đã ignore. Không đưa credentials vào build flags, Serial, export JSON, Git history, screenshot hay video. Xem `git diff --cached` và `git ls-files` trước commit; `.gitignore` không bảo vệ file đã tracked. Rà soát exports trong `coreiot/` trước thêm vào Git.
+The Gateway uses `gateway/config.example.toml` as a template with blank credentials. Commit sanitized examples. Keep real settings in ignored `.env`, `*.local.*`, or `secrets.*` files. Keep credentials out of build flags, Serial output, CoreIOT exports, commits, screenshots, and videos. Check `git diff --cached` and `git ls-files` before committing. Review all exports under `coreiot/` before staging them.
 
-## Phạm vi kiểm thử
+## Test scope
 
-Firmware mặc định dùng Serial baseline. Các kết quả compile/link và giới hạn phần cứng nằm trong phần compatibility builds từ PR #53. Test Gateway dùng HTTP local và mô phỏng MQTT, nguồn đo và trình duyệt để kiểm tra luồng xử lý. Nghiệm thu phần cứng và CoreIOT cần firmware YoloUNO, điện thoại phyphox và tenant thật.
+The original compatibility builds and their hardware limitations are documented in PR #53. The default build now uses the integrated firmware described above. Gateway tests use local HTTP with simulated MQTT, sensor data, and browser behavior. Hardware and CoreIOT acceptance require a physical YoloUNO, a phone running phyphox, and the live tenant.
 
 ## C03 DHT20 thresholds
 
@@ -445,7 +447,7 @@ A physical DHT20 test through the Gateway is still pending. C04 delivery for the
 
 ## C05 DHT20 integration runbook
 
-[C05 issue #25](https://github.com/tonghuudat159-ship-it/IOT_Assignment/issues/25) covers the command round trip, alarm handling, and configuration export. The runbook is based on C04 at `c5f2737`, which includes the C03 rule chain at `b29e20c`. The PC Gateway on `main` at `19d2a5c` still requires the original light payload. Wait for Viết to review and integrate the DHT20 change before commissioning.
+[C05 issue #25](https://github.com/tonghuudat159-ship-it/IOT_Assignment/issues/25) covers the command round trip, alarm handling, and configuration export. The runbook is based on C04 at `c5f2737`, which includes the C03 rule chain at `b29e20c`. The PC Gateway on `main` at `19d2a5c` still requires the original light payload. Wait for Viet to review and integrate the DHT20 change before commissioning.
 
 ### Checks on 12 December 2026
 
@@ -460,7 +462,7 @@ The cloud replay used an existing test Gateway and a simulated board. The produc
 
 ### Run the physical demo after G03 and E05 are ready
 
-1. Verify Viết's reviewed Gateway accepts `temperature_c`, `humidity_pct`, and boolean `led_on` from Khang's YoloUNO firmware. Confirm the local Gateway settings, approved CoreIOT Gateway credentials, and the exact downstream device names `desk-board` and `desk-phone` with profiles `IoT261 Board` and `IoT261 Phone`. Configure credentials locally. Export the current profiles, dashboard, and rule chain before editing, and record the Board profile's current rule-chain assignment.
+1. Verify Viet's reviewed Gateway accepts `temperature_c`, `humidity_pct`, and boolean `led_on` from Khang's YoloUNO firmware. Confirm the local Gateway settings, approved CoreIOT Gateway credentials, and the exact downstream device names `desk-board` and `desk-phone` with profiles `IoT261 Board` and `IoT261 Phone`. Configure credentials locally. Export the current profiles, dashboard, and rule chain before editing, and record the Board profile's current rule-chain assignment.
 2. Start the Gateway and phyphox. Confirm that both devices connect and that the C02 dashboard shows DHT20 values from the board and acceleration from the phone. Verify the exact Board RPC target, route its profile through C03, and confirm the intended C04 recipient.
 3. Send LED ON and OFF through the C02 dashboard. For each request, record the CoreIOT response, Gateway RPC ID, board command ID and HTTP ACK, next reported `led_on` sample, and the visible LED state. Repeat for the phone with `setMeasuring` and record both acknowledgements.
 4. Starting below both thresholds, use separate controlled DHT20 readings at or above 35 °C and 80% RH to exercise each alarm. Record the reading, alarm type, severity, and C04 inbox timestamp. Bring both values below their thresholds and verify Cleared in the alarm list without an extra C04 notification.

@@ -1,156 +1,156 @@
-# Công việc của Khang — IoT 261
+# Khang's tasks for IoT 261
 
-> Cập nhật kế hoạch: 2026-12-09. Đây là checklist triển khai, **chưa phải bằng chứng hoàn thành**. Làm lần lượt từ trên xuống; sau mỗi mục nhỏ, đưa diff, kết quả kiểm tra và bằng chứng thật để review rồi mới chuyển mục tiếp theo. Đánh dấu `[x]` chỉ khi điều kiện nghiệm thu của mục đó đã đạt.
+> Plan updated 2026-12-09. This checklist tracks planned implementation. Work in order, and submit the diff, test results, and evidence for review after each step. Mark a box `[x]` once that step meets its acceptance criteria.
 
-**Quyết định 2026-12-09:** Khang chuyển cảm biến chính từ ánh sáng sang **DHT20 (nhiệt độ/độ ẩm, I²C)**. Hai branch PR cần review là `feat/khang-dht20-app` (E01/E04/E05 và Gateway DHT20, dựa trên P04 mới của Viết) và `feat/khang-e06-ota` (OTA, dựa trên branch DHT20). Bảy branch triển khai cũ đã xóa vì được hai branch này thay thế; P02 và E02 giữ riêng để hoàn tất khi có thiết bị. Chưa có board nên mọi kiểm thử phần cứng, T07/T08/T04/T14 vẫn chưa nghiệm thu.
+**Decision on 2026-12-09.** Khang switched the main sensor from light to the **DHT20 temperature and humidity sensor over I²C**. Review `feat/khang-dht20-app` for E01, E04, E05, and DHT20 Gateway changes based on Viet's P04, then `feat/khang-e06-ota` for OTA. These replaced seven implementation branches. P02 and E02 remain separate until hardware is available. At this date, hardware acceptance and T07, T08, T04, and T14 were pending.
 
-**Việc tiếp theo theo thứ tự:** (1) Viết review contract DHT20 và merge branch `feat/khang-dht20-app` sau P04; (2) review/merge `feat/khang-e06-ota`; (3) xác minh chân I²C1/LED và flash khi nhận board, chạy P02/E01 thật; (4) chạy E04/E05/E06 board→PC và OTA v1→v2; (5) quay lại E02/E03 với phyphox và phone RPC; (6) tiếp tục TinyML trên branch riêng. Mỗi bước cần log/ảnh/video thật trước khi đánh dấu hoàn tất.
+**Next steps.** (1) Have Viet review the DHT20 contract and merge `feat/khang-dht20-app` after P04. (2) Review and merge `feat/khang-e06-ota`. (3) Verify I²C1 and LED pins and flash capacity when the board arrives, then run P02 and E01 on hardware. (4) Check E04, E05, and E06 from board to PC and update OTA from v1 to v2. (5) Return to E02 and E03 for phyphox and phone RPC. (6) Continue TinyML on a separate branch. Collect logs, photos, or video before signing off each step.
 
-**Kiểm tra branch PR DHT20:** 10/10 test Gateway và 3/3 test dashboard PASS trên nền P04 mới của Viết; PlatformIO build/link `e01_dht20_live`, `e04_web`, `e05_gateway` PASS với cấu hình tạm chỉ dùng để biên dịch, đã xóa sau build. Chưa flash, chưa thử board/phone/CoreIOT thật.
+**DHT20 PR checks.** All 10 Gateway tests and all three dashboard tests passed on Viet's P04 baseline. PlatformIO compiled and linked `e01_dht20_live`, `e04_web`, and `e05_gateway` with a temporary build-only configuration that was removed afterward. Flashing and live board, phone, and CoreIOT tests were pending.
 
-## 1. Nguồn yêu cầu và phạm vi
+## 1. Requirements and scope
 
-- **Yêu cầu chính thức:** [`Project_Annoucement_IoT (1).pdf`](../Project_Annoucement_IoT%20(1).pdf), trang 1–4: dùng CoreIOT và ESP32-S3 YoloUNO, nhiều thiết bị cùng hoạt động, chứng minh từng mã T/N muốn nhận điểm; nộp PDF theo mẫu, mã nguồn GitHub, video 5–10 phút được khuyến nghị. Báo cáo cần bảng tự đánh giá công nghệ, bảng phân công, tài liệu tham khảo và khai báo mức dùng AI. Hạn nộp chính thức là **tuần 16 trên LMS**; kiểm tra ngày/giờ cụ thể trên LMS.
-- **Phân công nội bộ:** [`IoT 261 — Task Assignment & Evidence Tracker.xlsx`](../IoT%20261%20%E2%80%94%20Task%20Assignment%20%26%20Evidence%20Tracker.xlsx), chủ yếu sheet `Team Tasks`, đối chiếu `Scoring & Evidence`, `Report Checklist`, `Video & Git Evidence`. [Bản sao đã cập nhật giao thức P04](../outputs/p04/IoT%20261%20-%20Task%20Assignment%20%26%20Evidence%20Tracker%20-%20P04%20aligned.xlsx) sửa E05/Q01 và dòng Chương 3, giữ bản gốc để đối chiếu. Các ngày 26/11–13/12 trong tracker là mốc nội bộ đã lập trước ngày cập nhật này; xác nhận lại lịch với nhóm, không xem là hạn LMS.
-- **Phạm vi Khang:** một YoloUNO ESP32-S3 + DHT20/LED thật; điện thoại phyphox là sensor node độc lập qua Wi-Fi; PC Gateway/CoreIOT do Viết/Đạt phụ trách. Khang xây phần firmware, phone proof, giao diện HTTP trên board, OTA, kiểm thử giao thức, phần báo cáo tương ứng và quay demo. Khang cũng review các đầu việc liên thông được liệt kê ở mục 4.
-- **Điểm có thể claim khi có chứng cứ:** T07 (web server trên ESP32), phần thiết bị của T08 (PC Gateway do Viết tích hợp), T14 (OTA), và T04 nếu model TinyML do Viết xuất chạy thật trên board. T05 thuộc Viết. **T06 ESP-NOW không thể claim với một board và điện thoại Wi-Fi.** T03 BLE là tùy chọn riêng, chỉ claim khi có truyền dữ liệu BLE thật.
-- Repo hiện tại mới có firmware Serial baseline; `gateway/requirements.txt` chưa có dependency vận hành, `coreiot/` chưa có cấu hình. Tracker ghi `Not started` cho nhiều mục nhưng repo đã có baseline/setup; xác minh lại trạng thái từng task trước khi sửa tracker.
+- **Official requirements.** Pages 1–4 of [the project announcement](../Project_Annoucement_IoT%20(1).pdf) call for CoreIOT and an ESP32-S3 YoloUNO, multiple devices running together, and evidence for each claimed T or N item. Submit the required PDF and GitHub source. The recommended video length is 5–10 minutes. Include a technology self-assessment, team assignments, references, and an AI-use statement. The official deadline is in **week 16 on the LMS**. Check the LMS for the exact time.
+- **Team assignments.** Use the `Team Tasks`, `Scoring & Evidence`, `Report Checklist`, and `Video & Git Evidence` sheets in the [assignment and evidence tracker](../IoT%20261%20%E2%80%94%20Task%20Assignment%20%26%20Evidence%20Tracker.xlsx). The [P04-aligned copy](../outputs/p04/IoT%20261%20-%20Task%20Assignment%20%26%20Evidence%20Tracker%20-%20P04%20aligned.xlsx) updates E05, Q01, and the Chapter 3 entry. Keep the original for reference. Confirm the 26 November–13 December internal milestones with the team and check the official deadline on the LMS.
+- **Khang's scope.** Build the firmware, phone evidence, embedded HTTP interface, OTA, protocol tests, related report sections, and demo for one YoloUNO ESP32-S3 with DHT20 and LED and an independent phyphox phone node on Wi-Fi. Viet and Dat cover the PC Gateway and CoreIOT. Khang also reviews the related work in section 4.
+- **Rubric items with evidence.** T07 covers the embedded web server, T08 includes the device side of Viet's PC Gateway, and T14 covers OTA. Claim T04 after an exported TinyML model runs on the board. Viet owns T05. T06 requires a second ESP-NOW peer, and optional T03 requires actual BLE data transfer.
+- **Status at the initial review.** The repository had a Serial firmware baseline, while runtime Gateway dependencies and CoreIOT configuration were still pending. Check current evidence against the tracker before changing a task status.
 
-## 2. Quy tắc thực hiện theo thứ tự
+## 2. Working order
 
-1. Mỗi bước dưới đây là một đơn vị review nhỏ: ghi **file thay đổi, cách chạy/kiểm tra, expected/actual, ảnh/log/video nếu cần, hạn chế còn lại**. Không đổi trạng thái task hoặc claim điểm từ build thành công đơn thuần.
-2. Giữ nguyên `firmware/yolo_uno/src/main.cpp` Serial baseline cho tới khi bước tương ứng bắt đầu. **Mỗi task triển khai chức năng/tài liệu của Khang dùng một branch riêng** (`feat/khang-<id>-<mô-tả>` hoặc `docs/test` tương ứng); review P04 của Viết không cần branch Khang. Chia commit theo phần code, kiểm thử, hướng dẫn và báo khi một task đạt điều kiện review. Task phụ thuộc lấy base từ task đã được tích hợp hoặc ghi rõ quan hệ branch nếu phải xếp chồng. Dùng commit thật của người thực hiện; không đưa token, Wi-Fi password, dữ liệu riêng hoặc ảnh/video thô vào Git.
-3. Chỉ thực hiện bước phụ thuộc sau khi đầu vào từ Viết/Đạt đã có và được review. Khi thiếu board, điện thoại, tài khoản CoreIOT hoặc model export, ghi `Blocked` cùng thông tin cần nhận; có thể chuẩn bị code/mock nhưng không đánh dấu nghiệm thu hardware.
-4. Lưu bằng chứng ngoài repo theo quy ước nhóm; trong PR/báo cáo chỉ dẫn đường link hoặc source permalink đã kiểm tra quyền truy cập. Ghi AI assistance thực tế vào `AI Use Register`.
+1. Keep each step small enough to review. Record changed files, test instructions, expected and actual results, evidence as needed, and remaining limitations. Use acceptance evidence to change task or rubric status.
+2. Keep the Serial baseline in `firmware/yolo_uno/src/main.cpp` until the relevant implementation starts. Use a separate branch for each of Khang's implementation or documentation tasks, such as `feat/khang-<id>-<description>` or a docs or test branch. Review Viet's P04 directly. Separate code, tests, and documentation commits where useful. Report when a task is ready for review. Base dependent work on integrated changes or document the branch dependency. Commit under the actual author's identity and keep credentials, private data, and raw media out of Git.
+3. Start dependent steps after reviewing the required input from Viet or Dat. If a board, phone, CoreIOT account, or model export is missing, record `Blocked` and identify the missing input. Code and mock checks can proceed while hardware acceptance remains pending.
+4. Store evidence outside the repository using the team's agreed location. Check access to evidence links and source permalinks before adding them to a PR or report. Record AI assistance in the `AI Use Register`.
 
-## 3. Checklist của Khang (thứ tự triển khai)
+## 3. Khang's implementation checklist
 
-### 01. P02 — Kiểm kê và xác minh thiết bị (P0)
+### 01. P02 — Hardware inventory and verification (P0)
 
-**Trạng thái 2026-12-09: đang chờ phần cứng; theo yêu cầu của Khang, chuyển sang P04 trong lúc chờ.** Branch `feat/khang-p02-hardware-inventory` đã có hai commit `7ee91ec` (probe Serial) và `f90b404` (hướng dẫn); `hardware_inventory` và baseline build PASS. Máy chỉ thấy COM4/COM5 Bluetooth, chưa có YoloUNO. OhStem ghi flash 16 MB và 4 MB ở hai chỗ khác nhau; profile repo là 8 MB. Chưa upload, chưa xác minh chân/cảm biến/LED/phone nên các checkbox P02 vẫn để trống.
+**Status on 2026-12-09.** Hardware was pending, so Khang requested moving on to P04. Branch `feat/khang-p02-hardware-inventory` has commits `7ee91ec` for the Serial probe and `f90b404` for instructions. Both `hardware_inventory` and the baseline compiled. Only Bluetooth COM4/COM5 were visible. OhStem lists 16 MB and 4 MB in different places, while the repository profile uses 8 MB. Flashing, pin verification, sensor and LED checks, and phone tests remained pending.
 
-- [ ] **01.1** Ghi model/revision YoloUNO, flash/PSRAM thực tế, chân I²C1 đúng board; kiểm kê DHT20, LED, cáp data, nguồn, điện thoại. Chụp BOM và ảnh phần cứng.
-- [ ] **01.2** Build Serial baseline bằng PlatformIO; xác định đúng cổng, flash thử board thật và lưu log `[BOOT]`/`[HEARTBEAT]`. Chỉ upload khi board đang được phép sử dụng; giữ firmware khôi phục.
-- [ ] **01.3** Đọc DHT20 thật qua Serial, thay đổi điều kiện nhiệt/ẩm và ghi ít nhất hai mẫu hợp lệ; xác nhận LED bật/tắt được. Kiểm tra điện thoại và PC cùng LAN, phyphox trả dữ liệu gia tốc khi điện thoại di chuyển.
-- **Review:** Viết. **Xong khi:** board chạy firmware thật, sensor/LED phản ứng, điện thoại trả dữ liệu thật. **Bằng chứng:** BOM, ảnh nối dây, log Serial, màn hình phyphox và HTTP response. **Lưu ý:** profile PlatformIO hiện chỉ xác nhận Serial, chưa xác nhận GPIO YoloUNO.
+- [ ] **01.1** Record the YoloUNO model and revision, measured flash and PSRAM, and correct I²C1 pins. Inventory the DHT20, LED, data cable, power supply, and phone. Photograph the hardware and bill of materials.
+- [ ] **01.2** Build the Serial baseline with PlatformIO, identify the board's port, flash the board, and save `[BOOT]` and `[HEARTBEAT]` logs. Coordinate use of the board and save recovery firmware.
+- [ ] **01.3** Read the DHT20 over Serial, vary temperature or humidity, and record at least two valid readings. Check LED on and off. Put the phone and PC on the same LAN and verify that phyphox returns acceleration data when the phone moves.
+- **Reviewer:** Viet. **Acceptance:** Firmware runs on the board, the sensor and LED respond, and the phone returns live data. Save the parts list, wiring photos, Serial log, phyphox screen, and HTTP response. Verify the YoloUNO GPIOs separately from the Serial profile.
 
-### 02. P04 — Review hợp đồng dữ liệu do Viết viết (điều kiện mở khóa)
+### 02. P04 — Review Viet's data contract (required before implementation)
 
-**Review Khang đã làm, không giữ branch riêng theo yêu cầu.** Bảy test local của branch Viết PASS. Khang chọn board gửi telemetry lên PC và poll lệnh từ PC; vẫn giữ phone RPC start/stop. E05/Q01 đã được sửa trong bản sao tracker P04. Viết/Đạt cần xác nhận implementation và CoreIOT tenant trước khi coi P04 được nhóm approve.
+**Review complete on Viet's branch.** All seven local tests passed. Khang chose board-initiated telemetry and command polling, while keeping phone start and stop RPC. E05 and Q01 were updated in the P04 tracker copy. Viet and Dat still needed to confirm implementation details and the CoreIOT tenant before team approval.
 
-- [x] **02.1** Đối chiếu sơ đồ luồng và schema với một board + một phone: device IDs khác nhau, đơn vị/kiểu dữ liệu, timestamp, lỗi/timeout, địa chỉ LAN, chiều uplink/downlink, lệnh LED và phone start/stop.
-- [ ] **02.2** Chốt endpoint, HTTP method, JSON response, ACK/error và xác thực trước khi code E04/E05; lưu contract có version trong repo theo P04. Nếu CoreIOT Gateway/RPC chưa được Đạt xác minh ở P03, ghi rõ phần chưa chốt.
-- **Review:** Khang là reviewer của P04. **Xong khi:** Viết và Khang cùng dùng được một contract cụ thể; không tự coi draft là đã được nhóm duyệt.
+- [x] **02.1** Check the data flow and schema for one board and one phone. Review distinct device IDs, units, types, timestamps, errors, timeouts, LAN addresses, uplink and downlink directions, LED commands, and phone start and stop.
+- [ ] **02.2** Confirm endpoints, HTTP methods, JSON responses, acknowledgements, errors, and authentication before E04 and E05. Save a versioned P04 contract in the repository. Document unresolved CoreIOT Gateway and RPC details if Dat has not verified them in P03.
+- **Reviewer:** Khang. **Acceptance:** Viet and Khang can implement against the same contract and record team approval.
 
-### 03. E01 — Driver DHT20 và LED (P0)
+### 03. E01 — DHT20 and LED drivers (P0)
 
-**Code hiện tại:** branch `feat/khang-dht20-app`, commit `ad45e4e`, thêm driver DHT20/LED, chân SDA/SCL cấu hình local, kiểm tra kết nối, chu kỳ đọc 5 giây, lỗi/range và chương trình `e01_dht20_live`. Build/link PASS với chân tạm chỉ để compile; chưa upload hoặc thử sensor/LED thật.
+**Branch snapshot.** Commit `ad45e4e` on `feat/khang-dht20-app` adds the DHT20 and LED drivers, local SDA/SCL settings, connection and range checks, a five-second sample interval, and `e01_dht20_live`. It compiled and linked with temporary GPIO values. Flashing and sensor and LED tests were pending.
 
-- [ ] **03.1** Xác nhận chân I²C1/điện áp theo YoloUNO thật; nối DHT20 và LED an toàn, ghi sơ đồ dây và trạng thái LED mặc định.
-- [ ] **03.2** Dùng `e01_dht20_live` đọc °C/% RH qua I²C; ghi log trạng thái khi cảm biến sẵn sàng/mất kết nối, kiểm tra LED độc lập với mạng.
-- [ ] **03.3** Tạo thay đổi nhiệt/ẩm an toàn, quan sát ít nhất hai mẫu hợp lệ và LED đổi trạng thái thật; lưu ảnh và log có timestamp.
-- **Phụ thuộc:** P02, P04. **Review:** Viết. **Xong khi:** giá trị và trạng thái vật lý quan sát được. **Tracker gắn E01 với T06 nhưng nội dung E01 không tạo ESP-NOW; không claim T06.**
+- [ ] **03.1** Verify I²C1 pins and voltage on the actual YoloUNO. Wire the DHT20 and LED and record the wiring and default LED state.
+- [ ] **03.2** Read °C and % RH using `e01_dht20_live`. Log sensor readiness and disconnection, and check the LED independently of Wi-Fi.
+- [ ] **03.3** Safely vary temperature or humidity, record at least two valid samples, and capture the physical LED changing state. Save photos and timestamped logs.
+- **Dependencies:** P02 and P04. **Reviewer:** Viet. **Acceptance:** Observe physical sensor values and LED state. The tracker associates E01 with T06, which requires a separate ESP-NOW test.
 
-### 04. E02–E03 — Điện thoại phyphox và lệnh từ PC (P0)
+### 04. E02–E03 — phyphox phone and PC commands (P0)
 
-**E02 đang thực hiện** trên branch `feat/khang-e02-phyphox-setup`: probe và hướng dẫn đã commit (`5187a0c`, `0ac6dd0`), mock HTTP đọc hai mẫu PASS. Chưa có phép thử trên điện thoại thật vì app chưa được cài/cấu hình. E03 sẽ là branch khác sau khi E02 có dữ liệu thật.
+**E02 in progress.** Commits `5187a0c` and `0ac6dd0` on `feat/khang-e02-phyphox-setup` add the probe and instructions. The HTTP mock returned two samples. Live phone testing was waiting for app setup. Start E03 on a separate branch after obtaining live E02 measurements.
 
-- [ ] **04.1 / E02** Cài/chạy thí nghiệm accelerometer trong phyphox, bật remote access; viết `phone/phyphox_setup.md` gồm cách lấy IP, cùng LAN và endpoint thực tế. Từ PC gọi `/get` khi điện thoại đứng yên và khi di chuyển, lưu response JSON/video.
-- [ ] **04.2 / E03** Theo contract P04, triển khai hoặc phối hợp với Viết `gateway/phyphox_client.py`: gọi `/control?cmd=start`, `/control?cmd=stop`, rồi `/get`; có timeout, lỗi và device ID phone riêng. Kiểm tra cả trạng thái trên màn hình điện thoại.
-- **Phụ thuộc:** E02 sau E01 theo tracker; E03 sau E02. **Review:** Viết. **Xong khi:** PC thực sự đọc và điều khiển phone qua Wi-Fi; chưa có bằng chứng cloud RPC ở bước này. **Không gọi phone Wi-Fi là ESP-NOW/BLE.**
+- [ ] **04.1 / E02** Start a phyphox accelerometer experiment and enable remote access. Document the IP, LAN setup, and actual endpoints in `phone/phyphox_setup.md`. Call `/get` from the PC while the phone is still and while it moves. Save JSON responses and video.
+- [ ] **04.2 / E03** Work with Viet on `gateway/phyphox_client.py` under P04. Call `/control?cmd=start`, `/control?cmd=stop`, and `/get`. Handle timeouts and errors, use a distinct phone device ID, and check the phone screen.
+- **Dependencies:** E02 follows E01 in the tracker, and E03 follows E02. **Reviewer:** Viet. **Acceptance:** The PC reads and controls the phone over Wi-Fi. Cloud RPC is verified separately.
 
-### 05. R02 — Bản nháp Chương 2 (P0)
+### 05. R02 — Draft Chapter 2 (P0)
 
-- [ ] **05.1** Vẽ kiến trúc một YoloUNO + phone + PC Gateway + CoreIOT, luồng telemetry và điều khiển; liệt kê từng tính năng Fxx đã chốt ở P01/P04.
-- [ ] **05.2** Lập bảng Fxx → T07/T08/T14 và T04/T05 nếu có; phân biệt phần nhóm tự làm, phyphox dùng lại, phần nào chưa chạy. Mô tả phần cứng/chân nối đúng kết quả P02/E01.
-- **Phụ thuộc:** P04, E02. **Review:** Đạt. **Xong khi:** mỗi mã muốn claim có chức năng, thành phần thật và phép thử tương ứng.
+- [ ] **05.1** Draw the architecture with one YoloUNO, a phone, a PC Gateway, and CoreIOT. Show telemetry and command flows and list the Fxx features agreed in P01 and P04.
+- [ ] **05.2** Map Fxx features to T07, T08, T14, and T04 or T05 where applicable. Identify the team's implementation, the reused phyphox app, and unverified features. Use P02 and E01 to document hardware and wiring.
+- **Dependencies:** P04 and E02. **Reviewer:** Dat. **Acceptance:** Every claimed code has a feature, an implemented component, and a matching test.
 
-### 06. E04 — Web server chạy trên chính YoloUNO (T07, P0)
+### 06. E04 — Web server hosted on YoloUNO (T07, P0)
 
-**Code hiện tại:** commit `5d760de` trên `feat/khang-dht20-app` phục vụ `/`, `GET /api/status`, `POST /api/led` từ chính YoloUNO; dashboard responsive bằng tiếng Anh hiển thị °C/% RH và LED. Wi-Fi retry có backoff 10/20/40/60 giây. `e04_web` build/link PASS với config tạm đã xóa; preview `../outputs/dht20_ui/` dùng dữ liệu giả lập. Cần board để xác minh web, sensor và LED thật trước khi claim T07.
+**Branch snapshot.** Commit `5d760de` on `feat/khang-dht20-app` serves `/`, `GET /api/status`, and `POST /api/led` from the YoloUNO. The responsive dashboard displays °C, % RH, and LED state in English. Wi-Fi retries back off by 10, 20, 40, then 60 seconds. `e04_web` compiled and linked with a temporary configuration that was removed afterward. The preview under `../outputs/dht20_ui/` shows simulated data. Verify web, sensor, and LED behavior on the board for T07.
 
-- [ ] **06.1** Chọn API/web server theo contract, thêm Wi-Fi cấu hình bằng file mẫu không chứa secret; build một trang HTML tối giản từ board IP.
-- [ ] **06.2** Trang hiển thị °C/% RH thật và trạng thái LED; nút điều khiển làm LED vật lý đổi trạng thái. Tách handler, sensor và actuator; tránh logic lớn trong `main.cpp`.
-- [ ] **06.3** Kiểm tra từ trình duyệt PC trên LAN, refresh khi sensor thay đổi, thử LED on/off và lưu ảnh/video.
-- **Phụ thuộc:** E01, P04. **Review:** Đạt. **Xong khi:** trang do ESP32 phục vụ và điều khiển LED thật; không lấy trang PC Gateway để claim T07.
+- [ ] **06.1** Select the API and web server in line with the contract. Add secret-free example Wi-Fi settings and serve a simple HTML page from the board IP.
+- [ ] **06.2** Display live °C and % RH and LED state. Verify the on-page control changes the physical LED. Keep handlers, sensing, and actuation separate from the entry point.
+- [ ] **06.3** Test from a PC browser on the LAN. Observe the readings when the sensor changes, try LED on and off, and capture screenshots or video.
+- **Dependencies:** E01 and P04. **Reviewer:** Dat. **Acceptance:** The ESP32 serves the page and controls the physical LED for T07.
 
-### 07. E05 — YoloUNO kết nối HTTP với PC Gateway (T08 integration, P0)
+### 07. E05 — Connect YoloUNO to the PC Gateway over HTTP (T08 integration, P0)
 
-**Code hiện tại:** branch `feat/khang-dht20-app` gồm firmware commit `96f40c5` và Gateway commits `cd6c1a5`, `0f7b8a6`. Board gửi `temperature_c`/`humidity_pct`/`led_on` mỗi 2 giây, poll lệnh mỗi 0,5 giây, ACK retry sau 1 giây; dùng bearer token, timeout 1 giây và cùng đối tượng LED với web. Gateway P04 mới nhận schema DHT20 và giữ các sửa lỗi mới của Viết; 10/10 test Python và 3/3 test dashboard PASS. `e05_gateway` build/link PASS. Chưa có board để kiểm tra round trip, LED vật lý hoặc cloud RPC; chưa claim T08.
+**Branch snapshot.** `feat/khang-dht20-app` includes firmware commit `96f40c5` and Gateway commits `cd6c1a5` and `0f7b8a6`. The board sends `temperature_c`, `humidity_pct`, and `led_on` every two seconds, polls every 0.5 seconds, and retries acknowledgements after one second. It uses a bearer token, a one-second timeout, and the same LED object as the web interface. The P04 Gateway accepts the DHT20 schema and includes Viet's fixes. All 10 Python and three dashboard tests passed. `e05_gateway` compiled and linked. The physical round trip, LED, and cloud RPC remained pending for T08.
 
-- [ ] **07.1** Theo P04 đã chọn, board `POST /api/v1/devices/{board-id}/telemetry` lên PC, `GET /api/v1/devices/{board-id}/commands/next` và `POST /api/v1/devices/{board-id}/commands/{id}/ack`. Dùng bearer token, JSON có `temperature_c`/`humidity_pct`/`led_on`, timeout và lỗi rõ ràng; giữ cùng một trạng thái LED cho web cục bộ và lệnh Gateway. Tích hợp branch firmware và Gateway trước khi review contract chung.
-- [ ] **07.2** Từ board thật gửi sensor lên PC qua Wi-Fi, nhận lệnh `setLed` rồi ACK sau khi LED vật lý đổi trạng thái; thử lặp cùng command ID không đảo LED. Viết tích hợp G01/G03 và phone là node riêng.
-- **Phụ thuộc:** E04, P04. **Review:** Viết. **Xong khi:** PC nhận dữ liệu board qua LAN và điều khiển board bằng lệnh poll/ACK, có log HTTP và video LED. **Dòng E05 đã đồng bộ trong bản sao tracker P04; thứ tự E04 → E05 vẫn giữ.**
+- [ ] **07.1** Under P04, use `POST /api/v1/devices/{board-id}/telemetry`, `GET /api/v1/devices/{board-id}/commands/next`, and `POST /api/v1/devices/{board-id}/commands/{id}/ack`. Use a bearer token, JSON with `temperature_c`, `humidity_pct`, and `led_on`, and explicit timeout and error handling. Share LED state between the local web interface and Gateway commands. Integrate the firmware and Gateway branches before reviewing the shared contract.
+- [ ] **07.2** Send live sensor data from the board to the PC over Wi-Fi. Receive `setLed`, acknowledge it after the physical LED changes, and replay the same command ID to verify a stable LED state. Viet integrates G01 and G03 and treats the phone as a separate node.
+- **Dependencies:** E04 and P04. **Reviewer:** Viet. **Acceptance:** The PC receives board data over LAN and controls the board through polling and acknowledgement. Save HTTP logs and LED video. The P04 tracker copy reflects E05 and keeps it after E04.
 
-### 08. E06 → A09 — OTA Wi-Fi trên board (T14, P0/P1)
+### 08. E06 → A09 — Wi-Fi OTA on YoloUNO (T14, P0/P1)
 
-**Trạng thái code 2026-12-09:** branch PR `feat/khang-e06-ota` thêm `/ota` có đăng nhập và upload `.bin` từ trình duyệt PC trực tiếp vào YoloUNO, `GET /api/ota/status` xem version/slot, kiểm tra hai OTA partition, flash thật, kích thước file và số byte nhận trước khi reboot. Trang dashboard E06 có link **Firmware update**; UI tiếng Anh. `e06_web_ota` trên branch PR build/link PASS với cấu hình tạm (image 820.416 byte, slot cấu hình 3.342.336 byte). Chưa có board để xác minh flash thật hay v1→v2. Datasheet ESP32-S3 có nhiều biến thể flash; OhStem nêu YoloUNO 16 MB, còn profile repo 8 MB. Xem hướng dẫn chi tiết trong README.
+**Status on 2026-12-09.** `feat/khang-e06-ota` adds authenticated browser upload of `.bin` files at `/ota` and a version and slot endpoint at `GET /api/ota/status`. It checks both OTA partitions, detected flash, file size, and byte count before reboot. The dashboard links to **Firmware update**. `e06_web_ota` compiled and linked with temporary settings, producing an 820,416-byte image for a 3,342,336-byte slot. Live flash capacity and v1-to-v2 OTA still needed verification. OhStem lists 16 MB and the repository profile uses an 8 MB layout. See the README for setup.
 
-- [ ] **08.1 / E06** Xác minh flash thật và partition A/B đủ chỗ cho firmware hiện tại; chuẩn bị bản firmware test v1/v2, cơ chế khôi phục bằng cáp và endpoint upload chỉ dùng trong mạng kiểm soát. Build trước khi flash.
-- [ ] **08.2 / E06** Tích hợp web OTA vào firmware đang có E04/E05, thử upload bản test; xử lý lỗi upload, kích thước và reboot. Giữ sensor/web/LED còn hoạt động.
-- [ ] **08.3 / A09** Quay một lần v1 → v2 qua Wi-Fi không cắm cáp để nạp, hiển thị version trước/sau reboot trên web/Serial, lưu binary/build log/partition layout và cách recover.
-- **Phụ thuộc:** E06 sau E03/E04/E05; A09 sau E04/E06. **Review:** Viết. **Xong khi:** version đổi trên board thật sau truyền firmware bằng Wi-Fi; chỉ có trang upload hoặc compile PASS thì chưa đạt T14.
+- [ ] **08.1 / E06** Verify flash capacity and room in both A/B partitions. Prepare v1 and v2 test images, USB recovery, and an upload endpoint limited to a controlled network. Build before flashing.
+- [ ] **08.2 / E06** Integrate OTA into the E04 and E05 firmware and test an upload. Handle upload failures, image size, and reboot. Recheck the sensor, web interface, and LED.
+- [ ] **08.3 / A09** Record a v1-to-v2 Wi-Fi upload without flashing over USB. Show both versions on the web page or Serial before and after reboot and save the binary, build log, partition layout, and recovery steps.
+- **Dependencies:** E06 follows E03, E04, and E05. A09 follows E04 and E06. **Reviewer:** Viet. **Acceptance:** The board runs the new version after a Wi-Fi firmware upload for T14.
 
-### 09. Q01 — Kiểm thử giao thức và round trip (P0)
+### 09. Q01 — Protocol and round-trip tests (P0)
 
-- [ ] **09.1** Sau G03 của Viết, viết test cho phone `/get`, `/control` và luồng board `POST telemetry` → `GET commands/next` → `POST ack`: thành công, input lỗi, timeout, retry và request/response correlation.
-- [ ] **09.2** Chạy test với **phone và board thật**, ghi expected/actual/log; kiểm tra cloud→PC→board LED và cloud→PC→phone start/stop cùng ACK khi CoreIOT sẵn sàng.
-- **Phụ thuộc:** E03, G03; phối hợp C05. **Review:** Viết. **Xong khi:** có test output và dấu vết của thiết bị thật. Test mock chỉ xác nhận logic, không hoàn tất T08. **Dòng Q01 đã đồng bộ trong bản sao tracker P04.**
+- [ ] **09.1** After Viet's G03, test phone `/get` and `/control` and the board telemetry, command poll, and acknowledgement flow. Cover success, invalid input, timeout, retry, and request/response correlation.
+- [ ] **09.2** Use a physical board and phone. Record expected and actual results and logs. When CoreIOT is ready, verify cloud-to-PC-to-board LED commands and cloud-to-PC-to-phone start and stop, including acknowledgements.
+- **Dependencies:** E03 and G03. Coordinate with C05. **Reviewer:** Viet. **Acceptance:** Save test output and live device evidence for T08. Q01 was aligned in the P04 tracker copy.
 
-### 10. R04 — Bản nháp Chương 3 phần Khang (P0)
+### 10. R04 — Draft Khang's Chapter 3 sections (P0)
 
-- [ ] **10.1** Viết §§3.1–3.3: board/pin map/wiring, driver DHT20 và LED, phone phyphox, web server và JSON API, OTA v1→v2; TinyML chỉ bổ sung nếu bước 11 đạt.
-- [ ] **10.2** Gắn ảnh phần cứng, request/response, log, source permalink và video timestamp; nói rõ phần tái sử dụng từ repo cũ và phyphox, phần đã sửa cho bài này, giới hạn/chưa đạt.
-- **Phụ thuộc:** E01/E04/E05/E06/A09. **Review:** Đạt. **Xong khi:** mỗi tuyên bố kỹ thuật đều có code + chứng cứ thật; đưa bản nháp cho Đạt tổng hợp báo cáo.
+- [ ] **10.1** Write sections 3.1–3.3 on the board, GPIO and wiring, DHT20 and LED drivers, phyphox, web server and JSON API, and v1-to-v2 OTA. Include TinyML if step 11 is accepted.
+- [ ] **10.2** Include hardware photos, requests and responses, logs, source permalinks, and video timestamps. Credit the earlier repository and phyphox, describe the project's changes, and list current limitations.
+- **Dependencies:** E01, E04, E05, E06, and A09. **Reviewer:** Dat. **Acceptance:** Each technical claim has source code and live evidence. Send the draft to Dat for report assembly.
 
-### 11. A01 → A02 — TinyML thật trên YoloUNO (T04, P2 có điều kiện)
+### 11. A01 → A02 — TinyML on YoloUNO (T04, conditional P2)
 
-- [ ] **11.1 / review A01** Kiểm tra nguồn gốc model nhiệt/ẩm từ repo cũ: dữ liệu, nhãn lớp, train/test split, metric, phiên bản export, input/normalization và output/class. Repo tham khảo hiện có mảng model TFL3 và runtime mẫu nhưng chưa thấy dataset/training/metric; trao đổi với Viết để chuẩn bị chứng cứ T05. Không claim T05 chỉ vì có model nhúng.
-- [ ] **11.2 / A02** Thử build/link runtime TinyML và model export trên firmware branch riêng; đo kích thước firmware/RAM/tensor arena, so với OTA partition. Chỉ nhập vào firmware chính khi chạy ổn.
-- [ ] **11.3 / A02** Đọc DHT20 thật trên board, chạy inference **ngay trên ESP32-S3**, log class/confidence/thời gian suy luận; thay đổi nhiệt/ẩm và chứng minh output thay đổi. Nếu contract P04 yêu cầu, gửi kết quả qua API/Gateway.
-- **Phụ thuộc:** A01 và E01, sau khi web/OTA và các việc P0 ổn định. **Review:** Viết. **Xong khi:** video board thật, Serial result, model export và metric khớp nhau. Repo hiện tại có `compat_tinyml` nhưng README ghi TFLite chưa full build/link PASS; phải giải quyết riêng trước runtime claim.
+- [ ] **11.1 / A01 review** Verify the source of the earlier temperature and humidity model, including data, labels, train/test split, metrics, export version, normalization, and outputs. The reference repository contains an embedded TFL3 model and sample runtime. Coordinate missing dataset, training, and metrics evidence with Viet before claiming T05.
+- [ ] **11.2 / A02** Build and link the TinyML runtime and exported model on a separate firmware branch. Measure firmware size, RAM, and tensor arena and compare them with the OTA layout. Integrate after validating the build.
+- [ ] **11.3 / A02** Read the physical DHT20 and run inference on the ESP32-S3. Log class, score, and inference time. Vary temperature or humidity and demonstrate changes in output. Share results through the API or Gateway if the P04 contract calls for it.
+- **Dependencies:** A01 and E01 after the web server, OTA, and P0 work are stable. **Reviewer:** Viet. **Acceptance:** Hardware video, Serial results, model export, and metrics agree. The original `compat_tinyml` probe did not complete a full TFLite build and link. Verify the runtime separately.
 
-### 12. D01 — Quay demo và lập timeline (P0)
+### 12. D01 — Record the demo and index the video (P0)
 
-- [ ] **12.1** Khi Q02/C05 và các tính năng muốn claim đã chạy, chuẩn bị shot list 5–10 phút: board + phone thật, web/LED T07, Gateway hai nguồn và RPC T08, OTA T14, TinyML T04 nếu đạt; phối hợp Viết/Đạt quay T09–T13.
-- [ ] **12.2** Quay phản ứng vật lý và giá trị đổi trực tiếp; ghi timestamp chính xác cho từng mã T/N, kiểm tra video xem được và link có quyền truy cập.
-- **Phụ thuộc:** Q02, C05. **Review:** Đạt; Khang review lại D02 của Viết. **Xong khi:** không có mã claim nào thiếu cảnh demo/source/evidence trong báo cáo.
+- [ ] **12.1** After Q02 and C05, prepare a 5–10 minute shot list for the board and phone, T07 web and LED, T08 Gateway and RPC, T14 OTA, and T04 TinyML if accepted. Coordinate T09–T13 footage with Viet and Dat.
+- [ ] **12.2** Record physical reactions and live values. Log the exact time for each T or N item and verify that the video link is playable and accessible.
+- **Dependencies:** Q02 and C05. **Reviewer:** Dat. Khang reviews Viet's D02. **Acceptance:** Match each claimed item to video, source, and evidence in the report.
 
-### 13. Sau core: Q03 và A05 (P2, chỉ làm khi còn thời gian)
+### 13. Q03 and A05 after the core work (optional P2)
 
-- [ ] **13.1 / Q03** Sau G04 và Q01: thử reset/rút nguồn board, mất Wi-Fi, restart Gateway; quay thời gian lỗi/khôi phục và trạng thái LED an toàn. Ghi fault test report, không ghi T06 nếu chưa có hai ESP32.
-- [ ] **13.2 / A05** Chỉ thử T03 nếu có thiết bị BLE phù hợp và cách diễn giải rubric được xác nhận: truyền **dữ liệu sensor thật** qua BLE, lưu GATT notifications, coexistence trace và video. Phone phyphox REST không đáp ứng T03.
-- **Review:** Đạt. Hai mục này không chặn R04/D01 hoặc bàn giao core.
+- [ ] **13.1 / Q03** After G04 and Q01, test board reset, loss of power, Wi-Fi loss, and Gateway restart. Record time to fail and recover and check the safe LED state. Save a fault test report. T06 requires two ESP32 peers.
+- [ ] **13.2 / A05** Attempt T03 only with suitable BLE hardware and an agreed rubric interpretation. Transfer actual sensor data over BLE and capture GATT notifications, coexistence traces, and video. The phyphox connection uses REST over Wi-Fi.
+- **Reviewer:** Dat. R04 and D01 can proceed independently.
 
-## 4. Những việc Khang cần review/phối hợp, không tự nhận là owner
+## 4. Tasks Khang reviews or supports
 
-| Task | Owner | Khang cần kiểm tra |
+| Task | Owner | What Khang checks |
 | --- | --- | --- |
-| P04, G01 | Viết | Contract ID/schema/HTTP khớp firmware, Gateway đọc được board và phone thật. |
-| A01 | Viết | Dữ liệu nhiệt/ẩm, cách train/export và metric đủ để A02 dùng đúng model. |
-| G08 | Viết | UI trên PC riêng với web ESP32, điều khiển LED thật. |
-| C02, C05 | Đạt | Dashboard/RPC và round trip dùng dữ liệu/thiết bị thật; log phù hợp Q01. |
-| R06 | Đạt | Chương 4 chỉ dùng đo đạc lặp lại thật, trial count và raw CSV; Q03 là tùy chọn nên không chặn báo cáo nếu bỏ. |
-| D02 | Viết | Video có timestamp, Git history 3 tác giả thật, README được đồng đội thử làm theo. |
+| P04, G01 | Viet | The contract's IDs, schema, and HTTP behavior match the firmware. The Gateway reads the physical board and phone. |
+| A01 | Viet | Temperature and humidity data, training, export, and metrics support the model used in A02. |
+| G08 | Viet | The PC interface is separate from the ESP32 web server and controls the physical LED. |
+| C02, C05 | Dat | Dashboard and RPC checks use live data and devices, with logs consistent with Q01. |
+| R06 | Dat | Chapter 4 uses repeated measurements with trial counts and raw CSV. Q03 is optional. |
+| D02 | Viet | The video has timestamps, Git history records three real authors, and a teammate reproduced the README instructions. |
 
-## 5. Tái sử dụng repo cũ
+## 5. Reuse from earlier projects
 
-Nguồn tham khảo: [Thai-Khang-CE/Logic-design-project](https://github.com/Thai-Khang-CE/Logic-design-project), kiểm tra tại commit `05d8d7a` (2026-12-09). Ghi source/commit và phần chỉnh sửa trong báo cáo; không copy nguyên dự án vào firmware mới.
+Reference [Thai-Khang-CE/Logic-design-project](https://github.com/Thai-Khang-CE/Logic-design-project) at `05d8d7a`, checked 2026-12-09. Credit the source and commit and describe the changes in the report. Reuse only the parts needed in the new firmware.
 
-| Việc | Có thể tham khảo | Cần đổi/kiểm tra trước khi dùng |
+| Task | Reference files | What to check or adapt |
 | --- | --- | --- |
-| E04/E05 web | `src/mainserver.cpp`, `include/mainserver.h`, `data/index.html`, `data/script.js`, `data/styles.css` | Repo cũ dùng `WebServer`, `/toggle`, `/sensors`, DHT nhiệt/ẩm và nhiều global; tách handler, dùng DHT20/LED và API P04. Không mang mật khẩu AP hoặc cấu hình cũ vào repo mới. |
-| E06/A09 OTA | `LOGIC_DESIGN_PROJECT-main/src/task_webserver.cpp` có ví dụ ElegantOTA nhưng phần lớn đang comment | Chỉ dùng làm gợi ý API; xác nhận library/version, partition, binary size và upload v1→v2 thật. Repo hiện tại đã có compile probe OTA, chưa có runtime proof. |
-| A02 TinyML | `src/tinyml.cpp`, `include/tinyml.h`, `include/dht_anomaly_model.h` | Model cũ dùng nhiệt/ẩm, phù hợp hướng DHT20 mới về loại input; `tensor_arena` 8 KB chỉ là giả định. Cần kiểm nguồn gốc model, normalization, op, RAM và full build/link/runtime trước khi claim T04/T05. |
+| E04/E05 web | `src/mainserver.cpp`, `include/mainserver.h`, `data/index.html`, `data/script.js`, `data/styles.css` | The old project uses `WebServer`, `/toggle`, `/sensors`, a DHT sensor, and global state. Separate handlers and use the DHT20, LED, and P04 API. Keep prior AP credentials and settings out of the new project. |
+| E06/A09 OTA | The mostly commented ElegantOTA example in `LOGIC_DESIGN_PROJECT-main/src/task_webserver.cpp` | Use it as an API reference. Verify the library version, partition layout, binary size, and a live v1-to-v2 upload. The original repository probe only checked compilation. |
+| A02 TinyML | `src/tinyml.cpp`, `include/tinyml.h`, `include/dht_anomaly_model.h` | The earlier model uses temperature and humidity. Verify model provenance, normalization, operations, RAM, and the full build and runtime. Treat the 8 KB `tensor_arena` as an initial estimate. |
 
-Nguồn TinyML trực tiếp: [Thai-Khang-CE/esp32-freertos-tinyml-monitor](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor), kiểm tra tại commit `08323205e7d0564c1893396d96ccdde187fb1f29`. Có model TFL3 nhúng và ví dụ đọc DHT20; chưa tìm thấy file train/dataset/metric trong repo. Ví dụ cũ hardcode I²C GPIO 11/12 và chưa kiểm tra kết quả đọc sensor, nên firmware mới dùng chân cấu hình local và kiểm tra lỗi.
+The direct TinyML reference is [Thai-Khang-CE/esp32-freertos-tinyml-monitor](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor) at `08323205e7d0564c1893396d96ccdde187fb1f29`. It contains an embedded TFL3 model and DHT20 example. No training files, dataset, or metrics were found in that review. The example hardcodes GPIO 11/12 and skips sensor errors. The new firmware uses local pin configuration and checks read errors.
 
-## 6. Các điểm tracker cần sửa khi nhóm xác nhận
+## 6. Tracker updates to confirm with the team
 
-- `E01`, `E04`, `E05`, `A01/A02`, `R04` và sơ đồ/bảng thiết bị trong tracker vẫn mô tả cảm biến ánh sáng. Cập nhật sang DHT20 cùng schema `temperature_c`/`humidity_pct` khi nhóm chốt hướng mới; bản sao tracker P04 trước đây mới sửa chiều giao thức, chưa cập nhật loại sensor.
+- E01, E04, E05, A01/A02, R04, and the device diagrams still describe a light sensor in the tracker. After confirmation, update them to DHT20 and `temperature_c`/`humidity_pct`. The earlier P04-aligned copy updated only the protocol direction.
 
-- `E01` và `Q03` gắn nhãn T06 dù hệ hiện tại chỉ có một ESP32; sheet `Milestones` vẫn nhắc ESP-NOW, trái với `Overview`, `Risk Register` và kế hoạch one-board. Không claim T06 khi chưa có board peer và test radio thật.
-- `Team Tasks` giao E02/E03 cho Khang, còn `21-Day Lean Plan` giao một phần setup phone cho Đạt. Mặc định theo `Team Tasks`; có thể đổi owner khi nhóm thống nhất.
-- `E05` có ngày 02/12 nhưng phụ thuộc `E04` ngày 03/12. Sắp theo dependency E04 → E05; cập nhật due date nếu nhóm cần.
-- `R04` ghi phụ thuộc A09 nhưng TinyML chỉ là điều kiện bổ sung; viết bản core sau OTA, bổ sung TinyML nếu A02 thật sự đạt.
-- Mốc nội bộ 09–14/12 đang rất gần tại thời điểm viết. Ưu tiên chứng minh P02 → E01 → E04/E05 → E06/A09 và tài liệu/video; đối chiếu lịch LMS trước khi chốt lịch mới.
+- E01 and Q03 reference T06, and `Milestones` still references ESP-NOW. Align these with the single-board design in `Overview` and `Risk Register`. A T06 claim requires a peer board and radio test.
+- `Team Tasks` assigns E02/E03 to Khang, and `21-Day Lean Plan` gives Dat part of phone setup. Follow `Team Tasks` until the team agrees on any ownership change.
+- E05 is dated 2 December but depends on E04 on 3 December. Keep E04 before E05 and confirm any date adjustment with the team.
+- R04 depends on A09. Draft the core sections after OTA and add TinyML if A02 passes.
+- The 9–14 December internal milestones were close when this plan was written. Prioritize evidence for P02, E01, E04/E05, and E06/A09, then finish documentation and video. Check the LMS before confirming a revised schedule.
