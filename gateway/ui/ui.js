@@ -6,6 +6,8 @@ let lastEvents = [];
 let selectedCommand = null;
 let isBoardOnline = false;
 let isSubmitting = false;
+let phonePending = false;
+let phoneOnline = false;
 
 async function request(path, options) {
     const response = await fetch(path, {cache: "no-store", ...options});
@@ -20,6 +22,7 @@ async function request(path, options) {
 
 function updateButtons() {
     const disabled = !isBoardOnline || isSubmitting || selectedCommand?.status === "pending";
+    element("phone-start").disabled = element("phone-stop").disabled = !phoneOnline || phonePending;
     element("led-on").disabled = disabled;
     element("led-off").disabled = disabled;
 }
@@ -89,6 +92,10 @@ function renderState(state, trackedCommand) {
     element("led-state").querySelector("strong").textContent = led === undefined ? "Unknown"
         : led ? "On" : "Off";
 
+    phoneOnline = phone?.online === true;
+    const axes = phone?.sample?.values;
+    element("phone-axes").textContent = phoneOnline && axes?.measuring
+        ? [axes.acc_x, axes.acc_y, axes.acc_z].map(value => value.toFixed(2)).join(" / ") : "—";
     const motion = state.motion;
     const calibration = motion.status === "calibrating"
         ? ` · ${motion.calibration_windows}/${motion.target_windows} windows` : "";
@@ -127,7 +134,7 @@ async function update() {
         renderState(state, trackedCommand);
         renderEvents(events.events);
     } catch {
-        isBoardOnline = false;
+        isBoardOnline = phoneOnline = false;
         updateButtons();
         element("gateway-message").textContent = "Gateway unavailable. Reconnecting…";
     } finally {
@@ -152,6 +159,25 @@ async function setLed(enabled) {
     }
 }
 
+async function setMeasuring(enabled) {
+    phonePending = true;
+    updateButtons();
+    const label = element("phone-result");
+    label.textContent = "Waiting for phyphox…";
+    try {
+        const result = await request("/api/local/phone", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({method: "setMeasuring", params: enabled}),
+        });
+        label.textContent = `Phone confirmed ${result.measuring ? "start" : "stop"} in ${result.duration_ms} ms.`;
+    } catch (error) {
+        label.textContent = error.message.replaceAll("_", " ");
+    } finally {
+        phonePending = false;
+        updateButtons();
+    }
+}
+
 function exportEvents() {
     const rows = lastEvents.map((event) => [new Date(event.ts).toISOString(), event.device,
         event.kind, event.rms, event.threshold].join(","));
@@ -163,6 +189,8 @@ function exportEvents() {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+element("phone-start").addEventListener("click", () => setMeasuring(true));
+element("phone-stop").addEventListener("click", () => setMeasuring(false));
 element("led-on").addEventListener("click", () => setLed(true));
 element("led-off").addEventListener("click", () => setLed(false));
 element("download-events").addEventListener("click", exportEvents);

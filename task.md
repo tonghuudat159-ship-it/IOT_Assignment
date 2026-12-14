@@ -84,6 +84,8 @@
 
 ### 08. E06 → A09 — OTA Wi-Fi trên board (T14, P0/P1)
 
+**Trạng thái code 2026-12-09:** branch PR `feat/khang-e06-ota` thêm `/ota` có đăng nhập và upload `.bin` từ trình duyệt PC trực tiếp vào YoloUNO, `GET /api/ota/status` xem version/slot, kiểm tra hai OTA partition, flash thật, kích thước file và số byte nhận trước khi reboot. Trang dashboard E06 có link **Firmware update**; UI tiếng Anh. `e06_web_ota` trên branch PR build/link PASS với cấu hình tạm (image 820.416 byte, slot cấu hình 3.342.336 byte). Chưa có board để xác minh flash thật hay v1→v2. Datasheet ESP32-S3 có nhiều biến thể flash; OhStem nêu YoloUNO 16 MB, còn profile repo 8 MB. Xem hướng dẫn chi tiết trong README.
+
 - [ ] **08.1 / E06** Xác minh flash thật và partition A/B đủ chỗ cho firmware hiện tại; chuẩn bị bản firmware test v1/v2, cơ chế khôi phục bằng cáp và endpoint upload chỉ dùng trong mạng kiểm soát. Build trước khi flash.
 - [ ] **08.2 / E06** Tích hợp web OTA vào firmware đang có E04/E05, thử upload bản test; xử lý lỗi upload, kích thước và reboot. Giữ sensor/web/LED còn hoạt động.
 - [ ] **08.3 / A09** Quay một lần v1 → v2 qua Wi-Fi không cắm cáp để nạp, hiển thị version trước/sau reboot trên web/Serial, lưu binary/build log/partition layout và cách recover.

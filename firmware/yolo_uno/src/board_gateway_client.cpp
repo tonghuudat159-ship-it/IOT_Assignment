@@ -124,8 +124,8 @@ int BoardGatewayClient::request(const String& path, bool post, const char* body,
 
 void BoardGatewayClient::upload_telemetry() {
     const TempHumidityReading sample = sensor_.reading();
-    if (!sample.valid) {
-        Serial.printf("[E05] Skipping invalid DHT20 reading; status=%d\n", sample.status);
+    if (!sample.valid || millis() - sample.sampled_at_ms > 7500) {
+        Serial.printf("[E05] Skipping stale or invalid DHT20 reading; status=%d\n", sample.status);
         return;
     }
     char body[100];

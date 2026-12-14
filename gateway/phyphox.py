@@ -3,11 +3,14 @@
 import json
 import logging
 import sqlite3
+from concurrent.futures import Future
+from queue import Empty, Full, Queue
 from threading import Event, Thread
 from time import monotonic
 from urllib.request import ProxyHandler, build_opener
 
 from .motion import CALIBRATION_WINDOWS, MotionDetector
+from .state import CommandError
 
 LOG = logging.getLogger(__name__)
 BUFFERS = ("acc_time", "accX", "accY", "accZ")
@@ -16,7 +19,9 @@ BUFFERS = ("acc_time", "accX", "accY", "accZ")
 def parse_sample(payload):
     try:
         status = payload["status"]
-        if status["measuring"] is not True:
+        if type(status["measuring"]) is not bool:
+            raise TypeError("Expected a boolean measuring state")
+        if not status["measuring"]:
             return None
         buffers = [payload["buffer"][key]["buffer"] for key in BUFFERS]
         if any(not isinstance(buffer, list) for buffer in buffers):
@@ -41,6 +46,7 @@ class PhyphoxWorker:
         self.events = events
         self._opener = build_opener(ProxyHandler({}))
         self._url = settings.url + "/get?" + "&".join(BUFFERS)
+        self._controls = Queue(maxsize=1)
         self._stop = Event()
         self._thread = Thread(target=self._run, name="phyphox-poll", daemon=True)
 
@@ -52,28 +58,80 @@ class PhyphoxWorker:
         if self._thread.is_alive():
             self._thread.join(4)
 
-    def _read(self):
-        with self._opener.open(self._url, timeout=2) as response:
+    def control(self, data):
+        if data.get("method") != "setMeasuring":
+            raise CommandError("unsupported_method")
+        enabled = data.get("params")
+        if type(enabled) is not bool:
+            raise CommandError("invalid_params")
+        result = Future()
+        try:
+            self._controls.put_nowait((enabled, result, monotonic()))
+        except Full:
+            raise CommandError("phone_busy") from None
+        return result
+
+    def _fetch(self, url, timeout=2):
+        with self._opener.open(url, timeout=timeout) as response:
             raw = response.read(65_537)
         if len(raw) > 65_536:
             raise ValueError("phyphox response too large")
-        return parse_sample(json.loads(raw))
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError("Invalid phyphox response")
+        return data
+
+    def _handle_control(self, enabled, result, started):
+        if not result.set_running_or_notify_cancel():
+            return
+        action = "start" if enabled else "stop"
+        error = "device_timeout"
+        try:
+            if monotonic() - started < 3:
+                reply = self._fetch(self.settings.url + "/control?cmd=" + action, timeout=1)
+                if reply.get("result") is not True:
+                    error = "device_rejected"
+                else:
+                    error = "state_mismatch"
+                    while monotonic() - started < 4 and not self._stop.is_set():
+                        status = self._fetch(self.settings.url + "/get", timeout=1).get("status")
+                        if isinstance(status, dict) and status.get("measuring") is enabled:
+                            result.set_result({"success": True, "measuring": enabled,
+                                               "duration_ms": round((monotonic() - started) * 1000)})
+                            return
+                        self._stop.wait(0.15)
+        except (ValueError, RecursionError, OSError):
+            error = "phone_unavailable"
+        result.set_result({"success": False, "error": error})
 
     def _run(self):
         detector = MotionDetector()
         last_time = None
         last_session = None
         last_fresh = None
+        last_pause = None
         was_reachable = None
         while not self._stop.is_set():
             try:
-                sample = self._read()
+                payload = self._fetch(self._url)
+                sample = parse_sample(payload)
                 if was_reachable is not True:
                     LOG.info("phyphox endpoint reachable")
                     was_reachable = True
-                if sample is None:
+                if payload["status"]["measuring"] is False:
+                    # A paused, reachable phone must stay routable for the next start RPC.
+                    now = monotonic()
+                    if last_pause is None or now - last_pause >= 1:
+                        self.state.record(self.settings.device_id, {"measuring": False})
+                        last_pause = now
+                    self.state.set_motion_status(status="paused")
+                    if last_time is not None:
+                        detector = MotionDetector()
+                        last_time = None
+                elif sample is None:
                     self.state.set_motion_status(status="waiting for measurement")
                 else:
+                    last_pause = None
                     session, relative_time, x, y, z = sample
                     now = monotonic()
                     if last_time is not None and (
@@ -95,10 +153,14 @@ class PhyphoxWorker:
                     LOG.warning("Could not read the phyphox experiment")
                     was_reachable = False
                 self.state.set_motion_status(status="phone unavailable")
-            self._stop.wait(self.settings.interval if was_reachable else 1)
+            try:
+                control = self._controls.get(timeout=self.settings.interval if was_reachable else 1)
+            except Empty:
+                continue
+            self._handle_control(*control)
 
     def _ingest(self, detector, relative_time, x, y, z):
-        values = {"acc_x": x, "acc_y": y, "acc_z": z, "phone_elapsed_s": relative_time}
+        values = {"measuring": True, "acc_x": x, "acc_y": y, "acc_z": z, "phone_elapsed_s": relative_time}
         reading = detector.add(x, y, z)
         if reading is not None:
             values["motion_rms"] = round(reading.rms, 4)

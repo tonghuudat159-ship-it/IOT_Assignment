@@ -32,7 +32,22 @@ bool TempHumiditySensor::update(uint32_t now_ms) {
         latest_.status = DHT20_ERROR_CONNECT;
         return true;
     }
-    const int status = dht_.read();
+    // DHT20::read() spins forever if the bus stays busy after a disconnect.
+    if (dht_.requestData() != 0) {
+        latest_.status = DHT20_ERROR_CONNECT;
+        return true;
+    }
+    const uint32_t started = millis();
+    delay(80);
+    while (dht_.isMeasuring()) {
+        if (millis() - started >= 250) {
+            latest_.status = DHT20_ERROR_READ_TIMEOUT;
+            return true;
+        }
+        delay(5);
+    }
+    const int bytes = dht_.readData();
+    const int status = bytes < 0 ? bytes : dht_.convert();
     if (status != DHT20_OK) {
         latest_.status = status;
         return true;
