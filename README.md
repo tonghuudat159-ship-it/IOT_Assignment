@@ -2,7 +2,7 @@
 
 ## Full demo on YoloUNO
 
-Use `feat/dat-full-flow-freertos-tinyml` and the **demo_freertos** environment. The default environment runs only the Serial check. Use the shared CoreIOT tenant for this demo. A07 runs separately.
+Build the main firmware from `firmware/yolo_uno/src/main.cpp` with the default PlatformIO environment, **yolo_uno**. Arduino calls `setup()` and `loop()` from its FreeRTOS task. The previous `demo_freertos` name is an alias for the same build. Use the shared CoreIOT tenant for this demo. A07 runs separately.
 
 ### Setup on Windows
 
@@ -37,10 +37,10 @@ Fill in the ignored local files off camera.
 ### Run and record
 
 ```powershell
-& $pio run -d $fw -e demo_freertos
+& $pio run -d $fw -e yolo_uno
 & $pio device list
 # Check the board, port, pins and 8 MB partition layout before uploading.
-& $pio run -d $fw -e demo_freertos -t upload
+& $pio run -d $fw -e yolo_uno -t upload
 & $pio device monitor -b 115200
 # In another terminal at the repository root
 .\gateway\.venv\Scripts\python.exe -m gateway --config gateway/config.local.toml
@@ -51,19 +51,19 @@ Fill in the ignored local files off camera.
 3. Open the existing [21-widget dashboard](https://app.coreiot.io/dashboards/6df991a0-f3f7-11f1-bf78-4164591af315) on the team tenant. Skip the import. Verify that the Gateway registers `desk-board` under `IoT261 Board` and `desk-phone` under `IoT261 Phone`. Confirm the YoloUNO and Smartphone aliases each resolve to the intended device. Check the controls and terminals before sending commands.
 4. Run `setLed true` and `setLed false` in the Board terminal, then `setMeasuring true` and `setMeasuring false` in the Phone terminal. Check each RPC reply, Gateway log, reported state and physical device. Check the four buttons separately.
 5. Verify the Board profile routes to C03 and check the C04 recipient. Follow [C05](#c05-dht20-integration-runbook) to record the two alarms, inbox messages and clearing. Preserve the phone route and tenant root.
-6. For OTA, change the version to `demo-v2` and rebuild **demo_freertos** without USB upload. On the board's `/ota` page select `firmware/yolo_uno/.pio/build/demo_freertos/firmware.bin`. Verify the new version after reboot and repeat the DHT20, inference, LED and Gateway checks. Keep a USB recovery build available.
+6. For OTA, change the version to `demo-v2` and rebuild **yolo_uno** without USB upload. On the board's `/ota` page select `firmware/yolo_uno/.pio/build/yolo_uno/firmware.bin`. Verify the new version after reboot and repeat the DHT20, inference, LED and Gateway checks. Keep a USB recovery build available.
 
 ### TinyML and FreeRTOS
 
 Khang's [model and normalization constants](https://github.com/Thai-Khang-CE/esp32-freertos-tinyml-monitor/blob/08323205e7d0564c1893396d96ccdde187fb1f29/src/dht_anomaly_model.h) come from commit `0832320`. The assignment branches only had a library probe. The preparation script verifies the original header by SHA-256 and caches it locally. Later builds can reuse it offline. Training data and accuracy metrics are unavailable.
 
-The DHT20 task reads every five seconds. A one-sample FreeRTOS queue passes readings to the TinyML task. A second queue supplies the latest result to Arduino's loop task, which owns Wi-Fi, web, OTA, LED and Gateway traffic. Three int8 dense layers use per-channel weight scales and single rounding. A logistic score of at least 0.5 shows **Anomaly**. The C03 thresholds are independent.
+The DHT20 task reads every five seconds. A one-sample FreeRTOS queue passes readings to the TinyML task. A second queue supplies the latest result to the web dashboard and the Gateway client. The Wi-Fi task manages connection and retry, and the Gateway task sends telemetry and handles commands. The Web/OTA task owns the shared HTTP server and reboot handling. The default firmware's Arduino loop task sleeps while the application tasks run. The web and Gateway LED controls share a mutex. Gateway command acknowledgements check that the LED still matches the requested state. Three int8 dense layers use per-channel weight scales and single rounding. A logistic score of at least 0.5 shows **Anomaly**. The C03 thresholds are independent.
 
 On startup the board checks two internal inputs against LiteRT results within one output step (1/256). Neither sample is published. A failed check disables inference and leaves raw reporting available. Look for errors on Serial. The Gateway forwards `anomaly_score` and `inference_us` together when available. E05 and E06 builds can still send the three required fields.
 
 ## Original setup and component notes
 
-Baseline dùng chung cho bài tập lớn Internet of Things, HCMUT. Phase 02B chuẩn bị layout PlatformIO, optional libraries và compile/link probes; firmware mặc định vẫn chỉ Serial baseline. Không claim technology element, hardware hoặc production feature từ việc import thư viện. P03/P05 PR còn chờ review riêng.
+Baseline dùng chung cho bài tập lớn Internet of Things, HCMUT. Phase 02B chuẩn bị layout PlatformIO, optional libraries và compile/link probes; bản kiểm tra Serial hiện dùng môi trường `serial_smoke`. Không claim technology element, hardware hoặc production feature từ việc import thư viện. P03/P05 PR còn chờ review riêng.
 
 PC Gateway có đầu vào cho YoloUNO và phyphox, giao diện điều khiển tại PC, phát hiện chuyển động và kết nối CoreIOT qua MQTT Gateway API.
 
@@ -78,10 +78,11 @@ firmware/yolo_uno/
   boards/yolo_uno.json    ESP32-S3 Serial build profile
   include/               Firmware declarations/configuration khi có nội dung thật
   lib/                   Six optional vendored libraries + library_inventory.json
-  src/main.cpp           Serial boot/heartbeat baseline, unchanged
+  src/main.cpp           Main FreeRTOS firmware entry point
+  test/serial_boot/      Phase 00 serial heartbeat
   test/                  Firmware compile/link probes, never upload
   library_deps.ini       Exact optional registry pins
-  platformio.ini         Default baseline and compatibility environments
+  platformio.ini         Main firmware and compatibility environments
 gateway/
   config.example.toml    Cấu hình mẫu
   requirements.txt       Paho MQTT cho kết nối CoreIOT
@@ -97,10 +98,10 @@ Firmware/hardware do Khang phát triển; PC Gateway/AI do Nguyễn Văn Viết 
 ## Yêu cầu và tình trạng xác minh
 
 - Git; Python 3.12 trở lên; PlatformIO Core 6.1.19 đã chạy trên máy setup; VS Code tùy chọn.
-- ESP32 platform được pin `platformio/espressif32@6.12.0`, Arduino ESP32 2.0.17. Default baseline không kích hoạt thư viện application bên ngoài; optional packages được quản lý riêng phía dưới.
+- ESP32 platform được pin `platformio/espressif32@6.12.0`, Arduino ESP32 2.0.17. The default firmware uses the pinned TinyML library. Optional probe dependencies are listed below.
 - Board profile: ESP32-S3 240 MHz, QIO 80 MHz, flash profile 8 MB, USB native CDC, PSRAM chưa bật. Variant `esp32s3` của framework chỉ phục vụ Serial, **không phải mapping GPIO YoloUNO**. Không sử dụng các pin mặc định của variant này để nối sensor/LED.
 - Cấu hình cũ dùng variant ATOMS3 đã được thay. [Ví dụ OhStem](https://wiki.ohstem.vn/orc_bot/arduino_platformio/cau_hinh_project) nêu profile 8 MB; [trang sản phẩm](https://ohstem.vn/san-pham/yolo-uno/) có thông số flash không thống nhất. Cần kiểm tra module và flash thật trước upload. Build thành công không xác nhận revision board, flash hay PSRAM thực tế.
-- Chưa nhận diện YoloUNO USB trên máy setup và chưa flash. Cần board, cáp USB-C truyền dữ liệu; sensor/LED/phone chỉ cần cho phase sau.
+- Use a data-capable USB-C cable. Confirm the actual serial port before uploading.
 
 ## Clone và thiết lập PlatformIO
 
@@ -120,24 +121,24 @@ Máy chưa có PlatformIO có thể cài CLI riêng bằng Python 3.12:
 ```powershell
 py -3.12 -m venv .venv-pio
 .\.venv-pio\Scripts\python.exe -m pip install platformio==6.1.19
-.\.venv-pio\Scripts\pio.exe run -d firmware/yolo_uno
+.\.venv-pio\Scripts\pio.exe run -d firmware/yolo_uno -e serial_smoke
 ```
 
 Môi trường `.venv-pio/` đã được ignore. Không commit môi trường Python.
 
-## Build, flash và Serial Monitor
+## Serial heartbeat check
 
-Các lệnh sau dùng `pio` từ PlatformIO terminal (hoặc thay `pio` bằng executable đầy đủ ở trên):
+Use the `serial_smoke` environment to check USB and Serial independently. Use the [main firmware steps](#full-demo-on-yolouno) to run the integrated application.
 
 ```powershell
-pio run -d firmware/yolo_uno -e yolo_uno
+pio run -d firmware/yolo_uno -e serial_smoke
 pio device list
 ```
 
 Trước flash, xác định đúng board/COM bằng cách rút/cắm cáp, kiểm tra flash/revision và xin phép người đang sử dụng board vì upload ghi đè firmware hiện tại. Không chọn cổng Bluetooth. Thay `COMx` bằng cổng thực tế:
 
 ```powershell
-pio run -d firmware/yolo_uno -e yolo_uno -t upload --upload-port COMx
+pio run -d firmware/yolo_uno -e serial_smoke -t upload --upload-port COMx
 pio device monitor --port COMx --baud 115200
 ```
 
@@ -153,7 +154,7 @@ Heartbeat dự kiến mỗi 5 giây. `setup()` chỉ đợi Serial tối đa 2 g
 
 ## E01/E04/E05 · firmware DHT20, web và Gateway
 
-Branch này đặt các chức năng đang có trên **một firmware** `e05_gateway`: DHT20 đọc mỗi 5 giây, web trên YoloUNO phục vụ `/`, `GET /api/status`, `POST /api/led`; board gửi nhiệt độ/độ ẩm và trạng thái LED lên PC Gateway, poll lệnh `setLed` và ACK. Web và Gateway dùng cùng đối tượng sensor/LED. Dashboard trên board và PC đều hiển thị °C/% RH bằng tiếng Anh. `e01_dht20_live` chỉ dùng để kiểm tra DHT20/LED qua Serial khi có board; `e04_web` kiểm tra web riêng. `src/main.cpp` vẫn là Serial baseline.
+Branch này đặt các chức năng đang có trên **một firmware** `e05_gateway`: DHT20 đọc mỗi 5 giây, web trên YoloUNO phục vụ `/`, `GET /api/status`, `POST /api/led`; board gửi nhiệt độ/độ ẩm và trạng thái LED lên PC Gateway, poll lệnh `setLed` và ACK. Web và Gateway dùng cùng đối tượng sensor/LED. Dashboard trên board và PC đều hiển thị °C/% RH bằng tiếng Anh. `e01_dht20_live` chỉ dùng để kiểm tra DHT20/LED qua Serial khi có board; `e04_web` kiểm tra web riêng. The standalone Serial heartbeat is available under `serial_smoke`.
 
 Sao chép `firmware/yolo_uno/include/e01_dht20_pins.example.h`, `e04_config.example.h`, `e05_config.example.h` thành các file `.local.h` cùng tên và thay **GPIO I²C1/LED đã xác minh** cùng Wi-Fi, IP LAN Gateway và bearer token thật. File local được Git ignore. Theo [OhStem DHT20](https://docs.ohstem.vn/en/latest/module/cam-bien/dht20.html), module dùng I²C 3,3 V; [ví dụ YoloUNO](https://docs.ohstem.vn/en/latest/yolo_uno/smart_home_uno/dht20.html) nối vào I2C1, nhưng số GPIO cần đối chiếu với board thật. Không dùng chân mẫu compile để nối dây.
 
@@ -327,11 +328,10 @@ Reference: [Khang firmware](https://github.com/Thai-Khang-CE/esp32-freertos-tiny
 
 WiFi, WebServer, Update, Wire và FreeRTOS dùng framework hiện có; không tải bản trùng. Các exact registry pins ở `library_deps.ini` chỉ active trong matching env. Vendored SDK/ElegantOTA dependency metadata được chỉnh để tránh obsolete registry coordinates, duplicate providers và transitive latest installs; source library không sửa. Không thêm knolleary PubSubClient/ArduinoJson registry song song với bản local.
 
-Default `pio run -d firmware/yolo_uno` chỉ build `yolo_uno`. Các probes chỉ compile/link; **không upload**:
+Default `pio run -d firmware/yolo_uno` builds the integrated `yolo_uno` application. Các compatibility probes chỉ compile/link; **không upload**:
 
 ```powershell
-pio run -d firmware/yolo_uno -e yolo_uno -t clean
-pio run -d firmware/yolo_uno -e yolo_uno -j 2
+pio run -d firmware/yolo_uno -e serial_smoke -j 2
 pio run -d firmware/yolo_uno -e compat_network -e compat_peripherals -e compat_ota_sync -e compat_ota_async -j 2
 pio run -d firmware/yolo_uno -e compat_tinyml -j 1
 ```

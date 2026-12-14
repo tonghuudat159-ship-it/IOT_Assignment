@@ -2,6 +2,10 @@
 
 #include <Arduino.h>
 #include <DHT20.h>
+#ifdef IOT261_TINYML
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#endif
 
 struct TempHumidityReading {
     bool valid = false;
