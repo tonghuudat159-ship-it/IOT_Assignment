@@ -2,6 +2,7 @@
 
 #include <cmath>
 #ifdef IOT261_TINYML
+#include <freertos/task.h>
 #include "dht_inference.h"
 #endif
 
