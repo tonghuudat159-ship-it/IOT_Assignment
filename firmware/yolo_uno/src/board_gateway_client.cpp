@@ -167,9 +167,10 @@ void BoardGatewayClient::poll_command(uint32_t now_ms) {
     const char* method = command["method"];
     JsonVariantConst enabled = command["params"]["enabled"];
     if (method && strcmp(method, "setLed") == 0 && enabled.is<bool>()) {
-        pending_ok_ = led_.set(enabled.as<bool>());
+        pending_led_on_ = enabled.as<bool>();
+        pending_ok_ = led_.set(pending_led_on_);
     }
-    pending_led_on_ = led_.is_on();
+    if (!pending_ok_) pending_led_on_ = led_.is_on();
     memcpy(pending_id_, id, sizeof(pending_id_));
     last_ack_ms_ = now_ms - kAckIntervalMs;
     Serial.printf("[E05] Command %s applied=%d led_on=%d\n",

@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include "e04_config.local.h"
 #include "e05_config.local.h"
@@ -32,10 +34,62 @@ BoardGatewayClient gateway(E05_GATEWAY_HOST, E05_GATEWAY_PORT, E05_DEVICE_ID,
                            E05_DEVICE_TOKEN, sensor, led);
 BoardOta ota(server, E06_OTA_USERNAME, E06_OTA_PASSWORD, E06_FIRMWARE_VERSION);
 bool server_started = false;
-bool was_connected = false;
-uint32_t last_attempt_ms = 0;
-uint8_t retry_index = 0;
-constexpr uint32_t kRetryIntervalsMs[] = {10000, 20000, 40000, 60000};
+
+void start_wifi() {
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(false);
+    WiFi.begin(E04_WIFI_SSID, E04_WIFI_PASSWORD);
+    Serial.println("[Wi-Fi] Connecting");
+}
+
+void maintain_wifi() {
+    static bool was_connected = false;
+    static uint32_t last_attempt_ms = millis();
+    static uint8_t retry_index = 0;
+    constexpr uint32_t retry_intervals_ms[] = {10000, 20000, 40000, 60000};
+    const bool connected = WiFi.status() == WL_CONNECTED;
+    const uint32_t now_ms = millis();
+
+    if (connected && !was_connected) {
+        Serial.print("[Wi-Fi] Board web UI and /ota: http://");
+        Serial.println(WiFi.localIP());
+        retry_index = 0;
+    } else if (!connected) {
+        if (was_connected) {
+            Serial.println("[Wi-Fi] Disconnected");
+            last_attempt_ms = now_ms;
+            retry_index = 0;
+        }
+        if (now_ms - last_attempt_ms >= retry_intervals_ms[retry_index]) {
+            Serial.println("[Wi-Fi] Retrying");
+            WiFi.reconnect();
+            last_attempt_ms = now_ms;
+            if (retry_index + 1 < sizeof(retry_intervals_ms) / sizeof(retry_intervals_ms[0])) {
+                ++retry_index;
+            }
+        }
+    }
+    was_connected = connected;
+}
+
+#ifdef IOT261_NETWORK_TASKS
+void wifi_task(void*) {
+    Serial.println("[FreeRTOS] wifi task running");
+    start_wifi();
+    for (;;) {
+        maintain_wifi();
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void gateway_task(void*) {
+    Serial.println("[FreeRTOS] gateway task running");
+    for (;;) {
+        gateway.tick(millis());
+        vTaskDelay(pdMS_TO_TICKS(25));
+    }
+}
+#endif
 }
 
 void setup() {
@@ -49,49 +103,36 @@ void setup() {
 #endif
     web_ui.register_routes();
     ota.register_routes();
-    gateway.begin();
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(false);
-    WiFi.begin(E04_WIFI_SSID, E04_WIFI_PASSWORD);
-    last_attempt_ms = millis();
-    Serial.println("[E06] Connecting to Wi-Fi");
+    const bool gateway_ready = gateway.begin();
+#ifdef IOT261_NETWORK_TASKS
+    if (xTaskCreate(wifi_task, "wifi", 4096, nullptr, 1, nullptr) != pdPASS) {
+        Serial.println("[FreeRTOS] Could not start wifi task");
+    }
+    if (gateway_ready && xTaskCreate(gateway_task, "gateway", 8192, nullptr, 1, nullptr) != pdPASS) {
+        Serial.println("[FreeRTOS] Could not start gateway task");
+    }
+#else
+    (void)gateway_ready;
+    start_wifi();
+#endif
 }
 
 void loop() {
 #ifndef IOT261_TINYML
     sensor.update(millis());
 #endif
-    // Arduino loopTask is the sole owner of Wi-Fi, HTTP, OTA and the LED.
-    const bool connected = WiFi.status() == WL_CONNECTED;
-    if (connected && !was_connected) {
-        Serial.print("[E06] Board web UI and /ota: http://");
-        Serial.println(WiFi.localIP());
-        retry_index = 0;
-    } else if (!connected) {
-        if (was_connected) {
-            Serial.println("[E06] Wi-Fi disconnected");
-            last_attempt_ms = millis();
-            retry_index = 0;
+#ifndef IOT261_NETWORK_TASKS
+    maintain_wifi();
+    gateway.tick(millis());
+#endif
+    // Only loopTask accesses the shared HTTP server and OTA handlers.
+    if (WiFi.status() == WL_CONNECTED) {
+        if (!server_started) {
+            server.begin();
+            server_started = true;
         }
-        const uint32_t now_ms = millis();
-        if (now_ms - last_attempt_ms >= kRetryIntervalsMs[retry_index]) {
-            Serial.println("[E06] Retrying Wi-Fi");
-            WiFi.reconnect();
-            last_attempt_ms = now_ms;
-            if (retry_index + 1 < sizeof(kRetryIntervalsMs) / sizeof(kRetryIntervalsMs[0])) {
-                ++retry_index;
-            }
-        }
-    }
-    if (connected && !server_started) {
-        server.begin();
-        server_started = true;
-    }
-    if (connected) {
         server.handleClient();
-        gateway.tick(millis());
     }
     ota.tick(millis());
-    was_connected = connected;
     delay(2);
 }
