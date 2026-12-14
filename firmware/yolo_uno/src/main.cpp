@@ -33,8 +33,6 @@ BoardWebUi web_ui(server, sensor, led);
 BoardGatewayClient gateway(E05_GATEWAY_HOST, E05_GATEWAY_PORT, E05_DEVICE_ID,
                            E05_DEVICE_TOKEN, sensor, led);
 BoardOta ota(server, E06_OTA_USERNAME, E06_OTA_PASSWORD, E06_FIRMWARE_VERSION);
-bool server_started = false;
-
 void start_wifi() {
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(false);
@@ -72,6 +70,18 @@ void maintain_wifi() {
     was_connected = connected;
 }
 
+void service_web_and_ota() {
+    static bool server_started = false;
+    if (WiFi.status() == WL_CONNECTED) {
+        if (!server_started) {
+            server.begin();
+            server_started = true;
+        }
+        server.handleClient();
+    }
+    ota.tick(millis());
+}
+
 #ifdef IOT261_NETWORK_TASKS
 void wifi_task(void*) {
     Serial.println("[FreeRTOS] wifi task running");
@@ -87,6 +97,14 @@ void gateway_task(void*) {
     for (;;) {
         gateway.tick(millis());
         vTaskDelay(pdMS_TO_TICKS(25));
+    }
+}
+
+void web_ota_task(void*) {
+    Serial.println("[FreeRTOS] web_ota task running");
+    for (;;) {
+        service_web_and_ota();
+        vTaskDelay(pdMS_TO_TICKS(2) + 1);
     }
 }
 #endif
@@ -111,28 +129,27 @@ void setup() {
     if (gateway_ready && xTaskCreate(gateway_task, "gateway", 8192, nullptr, 1, nullptr) != pdPASS) {
         Serial.println("[FreeRTOS] Could not start gateway task");
     }
+    if (xTaskCreate(web_ota_task, "web_ota", 8192, nullptr, 1, nullptr) != pdPASS) {
+        Serial.println("[FreeRTOS] Could not start web_ota task");
+    }
 #else
     (void)gateway_ready;
     start_wifi();
 #endif
 }
 
+#ifdef IOT261_NETWORK_TASKS
 void loop() {
-#ifndef IOT261_TINYML
+    // Arduino continues to run loopTask. Block it while the application tasks work.
+    vTaskDelay(portMAX_DELAY);
+}
+#else
+void loop() {
+    // The standalone E06 build keeps its original polling loop.
     sensor.update(millis());
-#endif
-#ifndef IOT261_NETWORK_TASKS
     maintain_wifi();
+    service_web_and_ota();
     gateway.tick(millis());
-#endif
-    // Only loopTask accesses the shared HTTP server and OTA handlers.
-    if (WiFi.status() == WL_CONNECTED) {
-        if (!server_started) {
-            server.begin();
-            server_started = true;
-        }
-        server.handleClient();
-    }
-    ota.tick(millis());
     delay(2);
 }
+#endif
