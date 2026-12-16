@@ -123,4 +123,4 @@ Use the team's existing configuration for the shared demo. The repository contai
 
 The main build is `yolo_uno`, with `demo_freertos` available as an alias. The `board_web`, `board_gateway`, and `board_web_ota` environments build the standalone variants. Vendored library versions and licenses are recorded in [the library inventory](firmware/yolo_uno/lib/library_inventory.json).
 
-Khang led device firmware and wiring. Viet led the Python Gateway and device contracts. Dat led CoreIOT, integration verification, and report assembly. Use the [team tracker](https://github.com/users/tonghuudat159-ship-it/projects/1) for the complete planning records.
+Khang led device firmware and wiring. Viet led the Python Gateway and device contracts. Dat led CoreIOT, integration verification, and report assembly.
