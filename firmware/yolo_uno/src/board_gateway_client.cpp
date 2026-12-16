@@ -69,7 +69,7 @@ BoardGatewayClient::BoardGatewayClient(const char* host, uint16_t port,
 
 bool BoardGatewayClient::begin() {
     if (!valid_host(host_) || port_ == 0 || !valid_id(device_id_) || !valid_token(token_)) {
-        Serial.println("[E05] Invalid Gateway host, port, device ID or token");
+        Serial.println("[Gateway] Invalid Gateway host, port, device ID or token");
         return false;
     }
     device_path_ = String("/api/v1/devices/") + device_id_;
@@ -125,7 +125,7 @@ int BoardGatewayClient::request(const String& path, bool post, const char* body,
 void BoardGatewayClient::upload_telemetry() {
     const TempHumidityReading sample = sensor_.reading();
     if (!sample.valid || millis() - sample.sampled_at_ms > 7500) {
-        Serial.printf("[E05] Skipping stale or invalid DHT20 reading; status=%d\n", sample.status);
+        Serial.printf("[Gateway] Skipping stale or invalid DHT20 reading; status=%d\n", sample.status);
         return;
     }
     StaticJsonDocument<256> telemetry;
@@ -140,7 +140,7 @@ void BoardGatewayClient::upload_telemetry() {
     if (telemetry.overflowed() || measureJson(telemetry) >= sizeof(body)) return;
     serializeJson(telemetry, body, sizeof(body));
     const int status = request(device_path_ + "/telemetry", true, body);
-    if (status != 202) Serial.printf("[E05] Telemetry HTTP status: %d\n", status);
+    if (status != 202) Serial.printf("[Gateway] Telemetry HTTP status: %d\n", status);
 }
 
 void BoardGatewayClient::poll_command(uint32_t now_ms) {
@@ -148,18 +148,18 @@ void BoardGatewayClient::poll_command(uint32_t now_ms) {
     const int status = request(device_path_ + "/commands/next", false, nullptr, &response);
     if (status == 204) return;
     if (status != 200) {
-        Serial.printf("[E05] Command poll HTTP status: %d\n", status);
+        Serial.printf("[Gateway] Command poll HTTP status: %d\n", status);
         return;
     }
 
     StaticJsonDocument<512> command;
     if (deserializeJson(command, response)) {
-        Serial.println("[E05] Invalid command JSON");
+        Serial.println("[Gateway] Invalid command JSON");
         return;
     }
     const char* id = command["id"];
     if (!valid_command_id(id)) {
-        Serial.println("[E05] Invalid command ID");
+        Serial.println("[Gateway] Invalid command ID");
         return;
     }
 
@@ -173,7 +173,7 @@ void BoardGatewayClient::poll_command(uint32_t now_ms) {
     if (!pending_ok_) pending_led_on_ = led_.is_on();
     memcpy(pending_id_, id, sizeof(pending_id_));
     last_ack_ms_ = now_ms - kAckIntervalMs;
-    Serial.printf("[E05] Command %s applied=%d led_on=%d\n",
+    Serial.printf("[Gateway] Command %s applied=%d led_on=%d\n",
                   pending_id_, pending_ok_, pending_led_on_);
 }
 
@@ -181,7 +181,7 @@ void BoardGatewayClient::send_ack() {
     // A local web command may have changed the same LED while ACK was pending.
     if (pending_ok_ && led_.is_on() != pending_led_on_) {
         pending_ok_ = false;
-        Serial.println("[E05] LED changed locally before ACK; reporting failure");
+        Serial.println("[Gateway] LED changed locally before ACK; reporting failure");
     }
     char body[48];
     if (pending_ok_) {
@@ -193,9 +193,9 @@ void BoardGatewayClient::send_ack() {
     const String path = device_path_ + "/commands/" + pending_id_ + "/ack";
     const int status = request(path, true, body);
     if (status == 200 || status == 404 || status == 409) {
-        Serial.printf("[E05] ACK %s HTTP status: %d\n", pending_id_, status);
+        Serial.printf("[Gateway] ACK %s HTTP status: %d\n", pending_id_, status);
         pending_id_[0] = '\0';
     } else {
-        Serial.printf("[E05] ACK retry pending; HTTP status: %d\n", status);
+        Serial.printf("[Gateway] ACK retry pending; HTTP status: %d\n", status);
     }
 }

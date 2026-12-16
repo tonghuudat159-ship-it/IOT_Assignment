@@ -46,7 +46,7 @@ button:disabled{cursor:wait;opacity:.65}button:focus-visible{outline:3px solid #
 <body><div class="shell">
 <header><div class="brand"><span class="brand-mark" aria-hidden="true">Y</span><span>YOLOUNO / IOT LAB</span></div><div id="connection" class="connection" role="status"><span class="dot"></span><span id="connection-text">Connecting</span></div>
 )html"
-#ifdef E06_WEB_OTA
+#ifdef BOARD_WEB_OTA
 R"html(<a href="/ota" style="color:#126d77;font-weight:700">Firmware update</a>)html"
 #endif
 R"html(</header>

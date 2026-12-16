@@ -119,7 +119,7 @@ void BoardOta::fail(const char* message) {
     upload_started_ = false;
     upload_ok_ = false;
     error_ = detail;
-    Serial.printf("[E06] OTA error: %s\n", detail.c_str());
+    Serial.printf("[OTA] OTA error: %s\n", detail.c_str());
 }
 
 void BoardOta::handle_upload() {
@@ -146,7 +146,7 @@ void BoardOta::handle_upload() {
             fail(Update.errorString()); return;
         }
         upload_started_ = true;
-        Serial.printf("[E06] OTA started: %lu bytes, target=%s\n",
+        Serial.printf("[OTA] OTA started: %lu bytes, target=%s\n",
                       size, target->label);
     } else if (upload.status == UPLOAD_FILE_WRITE && upload_started_) {
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
@@ -158,7 +158,7 @@ void BoardOta::handle_upload() {
         }
         upload_started_ = false;
         upload_ok_ = true;
-        Serial.printf("[E06] OTA image accepted: %lu bytes\n",
+        Serial.printf("[OTA] OTA image accepted: %lu bytes\n",
                       static_cast<unsigned long>(upload.totalSize));
     } else if (upload.status == UPLOAD_FILE_ABORTED) {
         fail("Upload interrupted");
@@ -185,7 +185,7 @@ void BoardOta::finish_upload() {
 
 void BoardOta::tick(uint32_t now_ms) {
     if (reboot_pending_ && now_ms - reboot_at_ms_ >= 2000) {
-        Serial.println("[E06] Restarting after OTA");
+        Serial.println("[OTA] Restarting after OTA");
         ESP.restart();
     }
 }
