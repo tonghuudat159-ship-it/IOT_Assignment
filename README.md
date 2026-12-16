@@ -50,6 +50,18 @@ Already cloned the repository? Start at the variable definitions. Copy values fr
 
 In phyphox open **Acceleration (without g)**, enable **Allow remote access**, disable timed runs if enabled, and start the experiment. From the PC open the address shown by the app and keep the phone still until the Gateway shows **Learned threshold**. The Gateway reads the `acc_time`, `accX`, `accY`, and `accZ` buffers. [phyphox remote interface](https://phyphox.org/docs/remote-interface/)
 
+### Before each test
+
+Use `ipconfig` to find the PC's IPv4 address on the demo LAN, and check the current URL shown by phyphox.
+
+| If this changed | Update | Then |
+| --- | --- | --- |
+| Board Wi-Fi network or password | `BOARD_WIFI_SSID` and `BOARD_WIFI_PASSWORD` in `firmware/yolo_uno/include/board_network.local.h` | Rebuild `yolo_uno` and flash the board. |
+| PC Gateway IPv4 address | `GATEWAY_HOST` in `firmware/yolo_uno/include/gateway_connection.local.h` | Rebuild `yolo_uno` and flash the board. |
+| phyphox remote-access URL | `phyphox.url` in `gateway/config.local.toml` | Restart the PC Gateway. The board can keep its current firmware. |
+
+Reuse the existing settings if these values are unchanged.
+
 ## Build, flash, and start the Gateway
 
 Close any Serial Monitor already using the board's port. Confirm the detected port with PlatformIO and use your actual port in the commands. The demo machine used `COM5`. Check the flash capacity before the first upload. The configuration uses the Arduino 8 MB layout with two 3,342,336-byte OTA app slots.
