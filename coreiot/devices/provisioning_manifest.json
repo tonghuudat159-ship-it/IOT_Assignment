@@ -1,28 +1,20 @@
 {
   "artifact_kind": "team_provisioning_manifest",
   "task": "C01",
-  "status": "partial",
+  "status": "verified_in_team_demo",
+  "usage": "Reference for manual provisioning. Import the device profile and dashboard exports separately.",
   "contract": {
-    "pull_request": "https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/54",
-    "commit": "36d4b72a85b761183efdc3c3b0a956cbcf608748",
-    "version": "P04 with DHT20, optional TinyML and phyphox measurement control",
-    "approval": "provisional_user_authorization_2026-12-07",
-    "team_review": "pending",
-    "dht20_revision": {
-      "branch": "feat/khang-dht20-app",
-      "commit": "247d4f113e9995afe9677471ca7ced1d73067c31",
-      "user_direction": "adopt_DHT20_after_Khang_review",
-      "interface_review": "pending_nvviet05",
-      "main_compatibility": "main_19d2a5c_still_requires_light_raw"
-    }
+    "version": "DHT20 telemetry, on-device TinyML and phyphox measurement control",
+    "integration_pull_request": "https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/61",
+    "firmware_pull_request": "https://github.com/tonghuudat159-ship-it/IOT_Assignment/pull/63"
   },
   "gateway": {
-    "entity_name": null,
-    "profile_name": null,
-    "owner": "nvviet05",
-    "status": "pending_owner_configuration",
+    "entity_name": "desk-gateway",
+    "profile_name": "default",
+    "is_gateway": true,
+    "status": "configured_for_team_demo",
     "authentication": "gateway_access_token_as_mqtt_username",
-    "token": "",
+    "credential_setting": "coreiot.token in gateway/config.local.toml",
     "host": "app.coreiot.io",
     "port": 8883,
     "tls_certificate_verification": true
@@ -33,7 +25,7 @@
     "qos": 1,
     "device_field": "device",
     "profile_field": "type",
-    "verification": "pending_G02_server_side_confirmation"
+    "verification": "The Gateway received QoS 1 publish acknowledgements for both device registration messages over TLS. Both devices showed telemetry and RPC replies in the team demo."
   },
   "devices": [
     {
@@ -41,7 +33,7 @@
       "component": "YoloUNO ESP32-S3",
       "profile": "IoT261 Board",
       "profile_file": "coreiot/device_profiles/iot261_board.json",
-      "registration_status": "pending_gateway_registration",
+      "registration_status": "registered_for_team_demo",
       "telemetry": {
         "temperature_c": {
           "type": "number",
@@ -84,7 +76,7 @@
       "component": "Smartphone phyphox",
       "profile": "IoT261 Phone",
       "profile_file": "coreiot/device_profiles/iot261_phone.json",
-      "registration_status": "pending_gateway_registration",
+      "registration_status": "registered_for_team_demo",
       "telemetry": {
         "acc_x": {
           "type": "number",
@@ -114,18 +106,20 @@
     "source": "PC Gateway",
     "format": "Unix milliseconds",
     "payload_field": "ts",
-    "verification": "not_tested_in_C01"
+    "verification": "Timestamped telemetry for both devices was shown in the team demo."
   },
   "template": {
     "name": null,
-    "status": "blocked_no_compatible_template_applied",
-    "reason": "Inspected solution templates introduce unrelated devices, simulated data and incompatible control/schema assumptions."
+    "status": "no_solution_template_applied",
+    "dashboard_file": "coreiot/dashboards/monitoring_control_dashboard.json"
+  },
+  "evidence": {
+    "registration_check_date": "2026-12-13",
+    "demo_telemetry": "04:40, telemetry from desk-board and desk-phone in CoreIOT",
+    "demo_rpc": "08:39, start of the setLed and setMeasuring round-trip demonstration"
   },
   "limitations": [
-    "This manifest is not a native CoreIOT export and must not be imported into CoreIOT.",
-    "Profiles exist; downstream production devices and Gateway do not yet exist.",
-    "No telemetry, authentication or physical RPC acceptance is claimed.",
-    "Git merge or revert does not apply or roll back cloud changes.",
-    "This integration branch supports DHT20. Team review and physical verification remain pending."
+    "The recorded results describe the team demo. Live telemetry depends on the board, phone and PC Gateway being online.",
+    "For a fresh tenant, configure the Gateway entity and credential, then bind the dashboard aliases to the downstream devices."
   ]
 }
